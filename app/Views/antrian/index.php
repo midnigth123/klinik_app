@@ -1,0 +1,501 @@
+<?= $this->extend('layouts/main') ?>
+
+<?= $this->section('content') ?>
+<?php $isIgdMode = ($visitType ?? 'rawat_jalan') === 'igd'; ?>
+<div class="kl-card mb-3">
+    <div class="kl-card-body py-3">
+        <form method="get" action="<?= base_url('antrian') ?>" class="row g-2 align-items-end">
+            <input type="hidden" name="type" value="<?= esc($visitType) ?>">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold mb-1">Tanggal Kunjungan</label>
+                <input type="date" name="date" class="form-control form-control-sm" value="<?= esc($filterDate) ?>">
+            </div>
+            <?php if (! $isIgdMode): ?>
+            <div class="col-md-4">
+                <label class="form-label small fw-semibold mb-1">Filter Poliklinik</label>
+                <select name="polyclinic_id" class="form-select form-select-sm">
+                    <option value="0">Semua Poliklinik</option>
+                    <?php foreach ($polis as $pol): ?>
+                        <option value="<?= (int) $pol['id'] ?>" <?= (int) $filterPolyId === (int) $pol['id'] ? 'selected' : '' ?>>
+                            <?= esc($pol['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <?php endif; ?>
+            <div class="<?= $isIgdMode ? 'col-md-9' : 'col-md-5' ?> d-flex flex-wrap gap-2 justify-content-md-end">
+                <button type="submit" class="btn btn-teal btn-sm"><i class="bi bi-funnel me-1"></i>Terapkan</button>
+                <a href="<?= base_url('antrian/display') ?>" target="_blank" class="btn btn-outline-teal btn-sm">
+                    <i class="bi bi-tv me-1"></i>Display TV
+                </a>
+                <?php if (can_access(['pendaftaran_kasir', 'perawat'])): ?>
+                    <button type="button" class="btn <?= $isIgdMode ? 'btn-danger' : 'btn-teal' ?> btn-sm" data-bs-toggle="modal" data-bs-target="#modalRegistrasi">
+                        <i class="bi bi-person-plus me-1"></i><?= $isIgdMode ? 'Tambah Registrasi IGD' : 'Tambah Registrasi RJ' ?>
+                    </button>
+                <?php endif; ?>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="kl-card">
+    <div class="kl-card-header">
+        <h6 class="mb-0 fw-bold">
+            <i class="bi <?= $isIgdMode ? 'bi-heart-pulse-fill text-rose' : 'bi-people text-teal' ?> me-2"></i>
+            <?= $isIgdMode ? 'Daftar Pasien & Triase IGD' : 'Daftar Pasien & Antrian Rawat Jalan' ?> (<?= format_tgl_indo($filterDate) ?>)
+        </h6>
+        <span class="badge badge-teal tabular-nums"><?= count($visits) ?> Kunjungan</span>
+    </div>
+    <div class="kl-card-body">
+        <?php if ($visits === []): ?>
+            <div class="kl-empty-state">
+                <i class="bi bi-calendar-x"></i>
+                <div class="fw-semibold">Tidak ada kunjungan pada tanggal &amp; filter ini</div>
+                <small>Klik tombol <strong><?= $isIgdMode ? 'Tambah Registrasi IGD' : 'Tambah Registrasi RJ' ?></strong> di atas untuk mendaftarkan pasien baru.</small>
+            </div>
+        <?php else: ?>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle js-datatable">
+                    <thead>
+                        <tr>
+                            <th>Antrian</th>
+                            <th>Pasien</th>
+                            <th>Poliklinik &amp; Dokter</th>
+                            <th>Penjamin</th>
+                            <th>Status Antrian</th>
+                            <th>Status Kasir</th>
+                            <th class="text-end">Aksi Pelayanan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($visits as $v): ?>
+                            <tr>
+                                <td>
+                                    <div class="fs-5 fw-bold tabular-nums text-teal"><?= esc($v['queue_number']) ?></div>
+                                    <small class="text-muted tabular-nums"><?= esc($v['no_registrasi']) ?></small>
+                                    <?php if ($v['visit_type'] === 'igd'): ?>
+                                        <div class="mt-1"><?= triage_badge($v['triage_level']) ?></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <div class="fw-semibold">
+                                        <?= esc($v['patient_name']) ?>
+                                        <?php if ((int) $v['has_allergy'] === 1): ?>
+                                            <span class="badge badge-rose ms-1" title="<?= esc($v['allergy_notes']) ?>">
+                                                <i class="bi bi-exclamation-triangle-fill"></i> Alergi
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <small class="text-muted tabular-nums"><?= esc($v['no_rm']) ?> &bull; <?= esc(hitung_umur($v['birth_date'])) ?></small>
+                                </td>
+                                <td>
+                                    <div class="fw-medium"><?= esc($v['poly_name']) ?></div>
+                                    <small class="text-muted"><?= esc($v['doctor_name']) ?></small>
+                                </td>
+                                <td>
+                                    <span class="badge <?= $v['guarantor_type'] === 'bpjs' ? 'badge-teal' : 'bg-light text-dark border' ?>">
+                                        <?= strtoupper(esc($v['guarantor_type'])) ?>
+                                    </span>
+                                </td>
+                                <td class="js-status-cell"><?= queue_status_badge($v['queue_status']) ?></td>
+                                <td><?= payment_status_badge($v['payment_status']) ?></td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm">
+                                        <?php if (in_array($v['queue_status'], ['menunggu', 'dipanggil'], true)): ?>
+                                            <button type="button" class="btn btn-outline-warning text-dark js-queue-action"
+                                                data-id="<?= (int) $v['id'] ?>"
+                                                data-status="dipanggil"
+                                                data-queue="<?= esc($v['queue_number']) ?>"
+                                                data-patient="<?= esc($v['patient_name']) ?>"
+                                                data-poly="<?= esc($v['poly_name']) ?>">
+                                                <i class="bi bi-megaphone"></i> Panggil
+                                            </button>
+                                        <?php endif; ?>
+
+                                        <?php if (can_access(['perawat', 'dokter']) && $v['queue_status'] !== 'batal'): ?>
+                                            <a href="<?= base_url('rme/visit/' . (int) $v['id']) ?>" class="btn btn-teal">
+                                                <i class="bi bi-clipboard2-pulse me-1"></i>Periksa RME
+                                            </a>
+                                        <?php endif; ?>
+
+                                        <?php if ($v['queue_status'] === 'diperiksa'): ?>
+                                            <button type="button" class="btn btn-outline-success js-queue-action"
+                                                data-id="<?= (int) $v['id'] ?>"
+                                                data-status="selesai">
+                                                <i class="bi bi-check2"></i> Selesai
+                                            </button>
+                                        <?php endif; ?>
+
+                                        <?php if (in_array($v['queue_status'], ['menunggu', 'dipanggil'], true)): ?>
+                                            <button type="button" class="btn btn-outline-danger js-queue-cancel"
+                                                data-id="<?= (int) $v['id'] ?>">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                    </div>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<?php if (can_access(['pendaftaran_kasir', 'perawat'])): ?>
+<!-- Modal Tambah Registrasi (RJ / IGD) -->
+<div class="modal fade" id="modalRegistrasi" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header <?= $isIgdMode ? 'bg-rose-soft' : '' ?>">
+                <h6 class="modal-title fw-bold <?= $isIgdMode ? 'text-rose' : '' ?>">
+                    <i class="bi <?= $isIgdMode ? 'bi-heart-pulse-fill text-rose' : 'bi-person-plus text-teal' ?> me-2"></i>
+                    <?= $isIgdMode ? 'Registrasi Pasien IGD & Triase' : 'Registrasi Pasien Rawat Jalan' ?>
+                </h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Panel Tambah Pasien Baru Inline (Collapsible) -->
+                <div class="collapse mb-3" id="collapseQuickPatient">
+                    <div class="p-3 rounded border bg-teal-soft">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="fw-bold small text-teal"><i class="bi bi-person-plus-fill me-1"></i>Daftar Pasien Baru (Auto No. RM)</span>
+                            <button type="button" class="btn btn-link btn-sm text-secondary p-0" data-bs-toggle="collapse" data-bs-target="#collapseQuickPatient">Tutup</button>
+                        </div>
+                        <form id="formQuickPatient">
+                            <div class="row g-2">
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold mb-1">Nama Lengkap <span class="text-danger">*</span></label>
+                                    <input type="text" name="full_name" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold mb-1">Gender <span class="text-danger">*</span></label>
+                                    <select name="gender" class="form-select form-select-sm" required>
+                                        <option value="L">Laki-laki</option>
+                                        <option value="P">Perempuan</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-3">
+                                    <label class="form-label small fw-semibold mb-1">Gol. Darah</label>
+                                    <select name="blood_type" class="form-select form-select-sm">
+                                        <option value="-">-</option><option value="A">A</option><option value="B">B</option><option value="AB">AB</option><option value="O">O</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold mb-1">Tempat Lahir</label>
+                                    <input type="text" name="birth_place" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold mb-1">Tgl Lahir <span class="text-danger">*</span></label>
+                                    <input type="date" name="birth_date" class="form-control form-control-sm" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small fw-semibold mb-1">No. HP / WA</label>
+                                    <input type="text" name="phone" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold mb-1">NIK (16 Digit)</label>
+                                    <input type="text" name="nik" class="form-control form-control-sm" maxlength="16">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold mb-1">No. Kartu BPJS</label>
+                                    <input type="text" name="no_bpjs" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold mb-1">Alamat</label>
+                                    <input type="text" name="address" class="form-control form-control-sm">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small fw-semibold mb-1 text-rose">Riwayat Alergi</label>
+                                    <input type="text" name="allergy_notes" class="form-control form-control-sm" placeholder="Kosongkan jika tidak ada">
+                                </div>
+                                <div class="col-12 d-flex justify-content-between align-items-center mt-2">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" name="general_consent_signed" value="1" id="qpConsent" checked>
+                                        <label class="form-check-label small fw-semibold" for="qpConsent">General Consent ditandatangani</label>
+                                    </div>
+                                    <button type="submit" class="btn btn-teal btn-sm" id="btnSaveQuickPatient">
+                                        <i class="bi bi-save me-1"></i>Simpan &amp; Pilih Pasien
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Form Registrasi Kunjungan -->
+                <form action="<?= base_url('registrasi/store') ?>" method="post" id="formRegistrasi">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="visit_type" value="<?= esc($visitType === 'igd' ? 'igd' : 'rawat_jalan') ?>">
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-semibold mb-0">Cari Pasien Lama (No. RM / NIK / BPJS / Nama / HP) <span class="text-danger">*</span></label>
+                            <button type="button" class="btn btn-outline-teal btn-sm py-0" data-bs-toggle="collapse" data-bs-target="#collapseQuickPatient">
+                                <i class="bi bi-plus-circle me-1"></i>Pasien Baru
+                            </button>
+                        </div>
+                        <select name="patient_id" id="selectPatient" class="form-select" style="width:100%;" required></select>
+                        <div id="selectedPatientInfo" class="mt-2 d-none">
+                            <div class="p-2 px-3 rounded border bg-light small d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <span class="fw-bold text-teal tabular-nums" id="infoNoRm"></span> &bull;
+                                    <span class="fw-semibold" id="infoName"></span> (<span id="infoAge"></span>)
+                                    <div class="text-muted">BPJS: <span id="infoBpjs">-</span> &bull; HP: <span id="infoPhone">-</span></div>
+                                </div>
+                                <div id="infoAllergyBadge"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold">Penjamin / Pembayaran</label>
+                            <select name="guarantor_type" id="guarantorSelect" class="form-select" required>
+                                <option value="umum">Umum / Pribadi</option>
+                                <option value="bpjs">BPJS Kesehatan</option>
+                                <option value="asuransi">Asuransi Lainnya</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 <?= $isIgdMode ? '' : 'd-none' ?>" id="bpjsSepWrapper">
+                            <label class="form-label small fw-semibold">No. SEP / Rujukan BPJS (Opsional)</label>
+                            <input type="text" name="bpjs_sep_no" class="form-control" placeholder="Contoh: SEP-20261214-0001">
+                        </div>
+                    </div>
+
+                    <?php if ($isIgdMode): ?>
+                        <div class="mb-3">
+                            <label class="form-label small fw-semibold text-rose"><i class="bi bi-exclamation-octagon me-1"></i>Tingkat Triase IGD <span class="text-danger">*</span></label>
+                            <select name="triage_level" class="form-select border-danger" required>
+                                <option value="merah">Merah — Gawat Darurat (Resusitasi Segera)</option>
+                                <option value="kuning">Kuning — Urgent (Penanganan Cepat)</option>
+                                <option value="hijau" selected>Hijau — Non-Urgent</option>
+                                <option value="hitam">Hitam — Meninggal / DOA</option>
+                            </select>
+                        </div>
+                    <?php endif; ?>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold"><?= $isIgdMode ? 'Unit IGD' : 'Poliklinik Tujuan' ?> <span class="text-danger">*</span></label>
+                            <select name="polyclinic_id" id="polySelect" class="form-select" required>
+                                <?php if (! $isIgdMode): ?>
+                                    <option value="">-- Pilih Poliklinik --</option>
+                                <?php endif; ?>
+                                <?php foreach ($polis as $pol): ?>
+                                    <option value="<?= (int) $pol['id'] ?>" <?= $isIgdMode ? 'selected' : '' ?>>
+                                        <?= esc($pol['name']) ?> (Prefix <?= esc($pol['queue_prefix']) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-semibold"><?= $isIgdMode ? 'Dokter Jaga IGD' : 'Dokter Pemeriksa' ?> <span class="text-danger">*</span></label>
+                            <select name="doctor_id" id="doctorSelect" class="form-select" required>
+                                <?php if (! $isIgdMode): ?>
+                                    <option value="">-- Pilih Dokter --</option>
+                                <?php endif; ?>
+                                <?php foreach ($doctors as $doc): ?>
+                                    <option value="<?= (int) $doc['id'] ?>" data-poly="<?= (int) $doc['polyclinic_id'] ?>">
+                                        <?= esc($doc['full_name']) ?> (<?= esc($doc['poly_name']) ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Keluhan Awal / Keperluan Kunjungan</label>
+                        <textarea name="chief_complaint" class="form-control" rows="2" placeholder="Contoh: Demam sejak 2 hari, nyeri dada, kontrol tekanan darah..."></textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 pt-2 border-top">
+                        <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn <?= $isIgdMode ? 'btn-danger' : 'btn-teal' ?>" id="btnSubmitReg">
+                            <i class="bi bi-check2-circle me-1"></i>Daftarkan Kunjungan &amp; Cetak Antrian
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+const voiceEnabled = <?= $voiceEnabled ? 'true' : 'false' ?>;
+
+function speakQueue(queueNo, patientName, polyName) {
+    if (!voiceEnabled || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    const spokenNo = String(queueNo || '').replace('-', ' ');
+    const text = `Nomor antrian ${spokenNo}, atas nama ${patientName}, silakan menuju ${polyName}`;
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'id-ID';
+    utter.rate = 0.92;
+
+    const voices = synth.getVoices ? synth.getVoices() : [];
+    const idVoice = voices.find(v => (v.lang || '').toLowerCase().startsWith('id'));
+    if (idVoice) {
+        utter.voice = idVoice;
+    }
+
+    // Simpan referensi global agar tidak di-GC browser saat berbicara
+    window._activeQueueUtterance = utter;
+
+    const startSpeak = () => {
+        try {
+            synth.speak(utter);
+        } catch (e) {
+            // abaikan error TTS browser
+        }
+    };
+
+    if (synth.speaking || synth.pending) {
+        synth.cancel();
+        setTimeout(startSpeak, 80);
+    } else {
+        startSpeak();
+    }
+}
+
+$(document).on('click', '.js-queue-action', function () {
+    const $btn = $(this);
+    const $row = $btn.closest('tr');
+    const id = $btn.data('id');
+    const status = $btn.data('status');
+    KlinikUI.setBtnLoading($btn, true, '...');
+    $.post('<?= base_url('antrian/status/') ?>' + id, { status: status })
+        .done(function (res) {
+            if (res.status === 'success') {
+                KlinikUI.toastSuccess(res.message);
+                if (status === 'dipanggil') {
+                    KlinikUI.setBtnLoading($btn, false);
+                    $row.addClass('table-warning').attr('data-status', 'dipanggil');
+                    $row.find('.js-status-cell').html('<span class="badge badge-amber">Dipanggil</span>');
+                    speakQueue($btn.data('queue'), $btn.data('patient'), $btn.data('poly'));
+                    return;
+                }
+                setTimeout(() => location.reload(), 600);
+            } else {
+                KlinikUI.toastError(res.message);
+                KlinikUI.setBtnLoading($btn, false);
+            }
+        })
+        .fail(xhr => {
+            KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal memperbarui antrian.');
+            KlinikUI.setBtnLoading($btn, false);
+        });
+});
+
+$(document).on('click', '.js-queue-cancel', function () {
+    const id = $(this).data('id');
+    KlinikUI.confirm({
+        title: 'Batalkan Antrian?',
+        text: 'Antrian ini akan ditandai batal.',
+        confirmButtonColor: '#e11d48',
+        confirmButtonText: 'Ya, Batalkan'
+    }).then((res) => {
+        if (res.isConfirmed) {
+            $.post('<?= base_url('antrian/status/') ?>' + id, { status: 'batal' })
+                .done(() => location.reload())
+                .fail(() => KlinikUI.toastError('Gagal membatalkan antrian.'));
+        }
+    });
+});
+
+// Registration Modal Logic
+$(function () {
+    const $modalReg = $('#modalRegistrasi');
+    if (!$modalReg.length) return;
+
+    const allDoctorOptions = $('#doctorSelect option').clone();
+
+    $('#selectPatient').select2({
+        theme: 'bootstrap-5',
+        dropdownParent: $modalReg,
+        placeholder: 'Ketik No. RM, NIK, No. BPJS, Nama, atau No. HP...',
+        allowClear: true,
+        ajax: {
+            url: '<?= base_url('registrasi/search-patient') ?>',
+            dataType: 'json',
+            delay: 250,
+            data: params => ({ q: params.term || '' }),
+            processResults: data => data
+        }
+    });
+
+    function showPatientCard(p) {
+        $('#infoNoRm').text(p.no_rm);
+        $('#infoName').text(p.full_name);
+        $('#infoAge').text(p.age || '-');
+        $('#infoBpjs').text(p.no_bpjs || '-');
+        $('#infoPhone').text(p.phone || '-');
+        if (parseInt(p.has_allergy) === 1) {
+            $('#infoAllergyBadge').html('<span class="badge badge-rose"><i class="bi bi-exclamation-triangle-fill me-1"></i>Alergi: ' + (p.allergy_notes || 'Ya') + '</span>');
+        } else {
+            $('#infoAllergyBadge').html('<span class="badge badge-emerald">Tidak Ada Alergi</span>');
+        }
+        $('#selectedPatientInfo').removeClass('d-none');
+    }
+
+    $('#selectPatient').on('select2:select', function (e) {
+        showPatientCard(e.params.data);
+    });
+
+    $('#guarantorSelect').on('change', function () {
+        if (!<?= $isIgdMode ? 'true' : 'false' ?>) {
+            $('#bpjsSepWrapper').toggleClass('d-none', $(this).val() !== 'bpjs');
+        }
+    });
+
+    $('#polySelect').on('change', function () {
+        const polyId = $(this).val();
+        $('#doctorSelect').empty().append('<option value="">-- Pilih Dokter --</option>');
+        let firstDoc = '';
+        allDoctorOptions.each(function () {
+            if ($(this).val() && (!polyId || $(this).data('poly') == polyId)) {
+                $('#doctorSelect').append($(this).clone());
+                if (!firstDoc) firstDoc = $(this).val();
+            }
+        });
+        if (firstDoc) $('#doctorSelect').val(firstDoc);
+    });
+
+    $('#formQuickPatient').on('submit', function (e) {
+        e.preventDefault();
+        const $btn = $('#btnSaveQuickPatient');
+        KlinikUI.setBtnLoading($btn, true, 'Menyimpan...');
+        $.post('<?= base_url('registrasi/quick-patient') ?>', $(this).serialize())
+            .done(function (res) {
+                if (res.status === 'success') {
+                    const p = res.data;
+                    const opt = new Option(p.text, p.id, true, true);
+                    $('#selectPatient').append(opt).trigger('change');
+                    showPatientCard(p);
+                    bootstrap.Collapse.getOrCreateInstance(document.getElementById('collapseQuickPatient')).hide();
+                    $('#formQuickPatient')[0].reset();
+                    KlinikUI.toastSuccess(res.message);
+                } else {
+                    KlinikUI.toastError(res.message);
+                }
+            })
+            .fail(xhr => KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal menyimpan pasien.'))
+            .always(() => KlinikUI.setBtnLoading($btn, false));
+    });
+
+    $('#formRegistrasi').on('submit', function () {
+        KlinikUI.setBtnLoading($('#btnSubmitReg'), true, 'Memproses...');
+    });
+
+    // Auto open modal when navigated via ?register=1
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('register') === '1') {
+        bootstrap.Modal.getOrCreateInstance($modalReg[0]).show();
+    }
+});
+</script>
+<?= $this->endSection() ?>

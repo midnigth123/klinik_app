@@ -1,0 +1,74 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: klinik_rme_app
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    environment:
+      TZ: Asia/Jakarta
+      CI_ENVIRONMENT: development
+      app.baseURL: "http://localhost:8090/"
+      database.default.hostname: db
+      database.default.database: db_klinik
+      database.default.username: klinik_user
+      database.default.password: klinik_pass_2026
+      database.default.DBDriver: MySQLi
+      database.default.port: 3306
+    volumes:
+      - ./:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - klinik_net
+
+  db:
+    image: mysql:8.4
+    container_name: klinik_rme_db
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      MYSQL_DATABASE: db_klinik
+      MYSQL_USER: klinik_user
+      MYSQL_PASSWORD: klinik_pass_2026
+      MYSQL_ROOT_PASSWORD: root_klinik_2026
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+07:00
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_klinik_2026"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - klinik_net
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: klinik_rme_pma
+    restart: unless-stopped
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+      PMA_ARBITRARY: 1
+      TZ: Asia/Jakarta
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - klinik_net
+
+volumes:
+  db_data:
+
+networks:
+  klinik_net:
+    driver: bridge

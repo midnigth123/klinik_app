@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Controllers;
+
+class AuthController extends BaseController
+{
+    public function login()
+    {
+        if ($this->session->get('is_logged_in')) {
+            return redirect()->to('/dashboard');
+        }
+
+        $setting = clinic_setting();
+        return view('auth/login', ['clinicSetting' => $setting]);
+    }
+
+    public function attemptLogin()
+    {
+        $identity = trim((string) $this->request->getPost('identity'));
+        $password = (string) $this->request->getPost('password');
+
+        if ($identity === '' || $password === '') {
+            return redirect()->back()->withInput()->with('error', 'Username/Email dan Password wajib diisi.');
+        }
+
+        $user = $this->db->table('users')
+            ->groupStart()
+                ->where('username', $identity)
+                ->orWhere('email', $identity)
+            ->groupEnd()
+            ->get()
+            ->getRowArray();
+
+        if (! $user || ! password_verify($password, $user['password_hash'])) {
+            return redirect()->back()->withInput()->with('error', 'Username/Email atau Password tidak sesuai.');
+        }
+
+        if ((int) $user['is_active'] !== 1) {
+            return redirect()->back()->withInput()->with('error', 'Akun Anda berstatus non-aktif. Hubungi Administrator.');
+        }
+
+        $branchId = (int) ($user['branch_id'] ?? 0);
+        if ($branchId <= 0) {
+            $mainBranch = $this->db->table('branches')->orderBy('is_main', 'DESC')->orderBy('id', 'ASC')->get()->getRowArray();
+            $branchId = $mainBranch ? (int) $mainBranch['id'] : 1;
+        }
+
+        $this->session->set([
+            'is_logged_in'     => true,
+            'user_id'          => (int) $user['id'],
+            'username'         => $user['username'],
+            'full_name'        => $user['full_name'],
+            'role'             => $user['role'],
+            'branch_id'        => $branchId,
+            'active_branch_id' => $branchId,
+        ]);
+
+        $this->db->table('users')->where('id', $user['id'])->update([
+            'last_login_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->audit->log(
+            'LOGIN',
+            'users',
+            $user['id'],
+            'User berhasil login ke sistem: ' . $user['username'] . ' (' . $user['role'] . ')',
+            null,
+            ['username' => $user['username'], 'role' => $user['role']],
+            $branchId
+        );
+
+        return redirect()->to('/dashboard')->with('success', 'Selamat datang, ' . $user['full_name'] . '!');
+    }
+
+    public function logout()
+    {
+        if ($this->session->get('is_logged_in')) {
+            $this->audit->log(
+                'LOGOUT',
+                'users',
+                $this->session->get('user_id'),
+                'User logout dari sistem: ' . $this->session->get('username')
+            );
+        }
+
+        $this->session->destroy();
+        return redirect()->to('/login')->with('success', 'Anda telah keluar dari sistem.');
+    }
+
+    public function switchBranch()
+    {
+        if ($this->session->get('role') !== 'admin') {
+            return redirect()->back()->with('error', 'Hanya Administrator yang dapat berpindah cabang aktif.');
+        }
+
+        $newBranchId = (int) $this->request->getPost('branch_id');
+        $branch = $this->db->table('branches')->where('id', $newBranchId)->where('is_active', 1)->get()->getRowArray();
+        if (! $branch) {
+            return redirect()->back()->with('error', 'Cabang tidak ditemukan atau non-aktif.');
+        }
+
+        $oldBranchId = $this->branchId();
+        $this->session->set('active_branch_id', $newBranchId);
+
+        $this->audit->log(
+            'SWITCH_BRANCH',
+            'branches',
+            $newBranchId,
+            'Berpindah cabang aktif ke ' . $branch['code'] . ' - ' . $branch['name'],
+            ['branch_id' => $oldBranchId],
+            ['branch_id' => $newBranchId],
+            $newBranchId
+        );
+
+        return redirect()->back()->with('success', 'Cabang aktif diganti ke ' . $branch['code'] . ' (' . $branch['name'] . ').');
+    }
+}

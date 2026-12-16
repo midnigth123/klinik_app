@@ -1,0 +1,32 @@
+# Dependency Composer (diinstall otomatis via Dockerfile / composer install)
+/vendor/
+
+# Konfigurasi environment lokal & secret keys (gunakan .env.example sebagai template)
+.env
+.env.local
+.env.production
+
+# File runtime CodeIgniter (struktur folder & file proteksi tetap dipertahankan)
+/writable/cache/*
+!/writable/cache/index.html
+/writable/debugbar/*
+!/writable/debugbar/index.html
+/writable/logs/*
+!/writable/logs/index.html
+/writable/session/*
+!/writable/session/index.html
+/writable/uploads/*
+!/writable/uploads/index.html
+
+# Output testing & build
+/build/
+.phpunit.result.cache
+/tests/_output/
+
+# File sistem & IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.idea/
+.vscode/
