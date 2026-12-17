@@ -9,15 +9,25 @@ class QueueController extends BaseController
         $branchId  = $this->branchId();
         $date      = (string) ($this->request->getGet('date') ?: date('Y-m-d'));
         $polyId    = (int) $this->request->getGet('polyclinic_id');
-        $visitType = (string) ($this->request->getGet('type') ?: 'rawat_jalan');
+        $rawType   = (string) $this->request->getGet('type');
+        $visitType = $rawType !== '' ? $rawType : 'rawat_jalan';
         $setting   = $this->setting();
         $isIgd     = (int) ($setting['is_igd_enabled'] ?? 1) === 1;
 
+        if ($rawType === '' && ! can_menu('antrian_rj') && can_menu('antrian_igd') && $isIgd) {
+            $visitType = 'igd';
+        }
         if ($visitType === 'igd' && ! $isIgd) {
             $visitType = 'rawat_jalan';
         }
         if (! in_array($visitType, ['rawat_jalan', 'igd', 'all'], true)) {
             $visitType = 'rawat_jalan';
+        }
+        if ($visitType === 'igd' && ! can_menu('antrian_igd')) {
+            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: peran Anda tidak memiliki hak akses Pasien & Triase IGD.');
+        }
+        if ($visitType === 'rawat_jalan' && ! can_menu('antrian_rj')) {
+            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: peran Anda tidak memiliki hak akses Pasien & Antrian Rawat Jalan.');
         }
 
         $polyQuery = $this->db->table('polyclinics')->where('branch_id', $branchId)->where('is_active', 1);
@@ -66,18 +76,44 @@ class QueueController extends BaseController
         }
         $doctors = $docQuery->orderBy('d.full_name', 'ASC')->get()->getResultArray();
 
+        $todayDow = (int) date('N');
+        $todayYmd = date('Y-m-d');
+        $docScheduleInfo = [];
+        foreach ($doctors as $docItem) {
+            $dId = (int) $docItem['id'];
+            $allScheds = $this->db->table('doctor_schedules')->where('doctor_id', $dId)->where('is_active', 1)->get()->getResultArray();
+            $todayScheds = array_values(array_filter($allScheds, static fn ($s) => (int) $s['day_of_week'] === $todayDow));
+            $usedToday = $this->db->table('visits')
+                ->where('branch_id', $branchId)
+                ->where('doctor_id', $dId)
+                ->where('visit_date', $todayYmd)
+                ->where('queue_status !=', 'batal')
+                ->countAllResults();
+            $quotaToday = array_sum(array_map(static fn ($s) => (int) $s['quota'], $todayScheds));
+            $times = array_map(static fn ($s) => substr($s['start_time'], 0, 5) . '-' . substr($s['end_time'], 0, 5), $todayScheds);
+
+            $docScheduleInfo[$dId] = [
+                'has_schedules' => $allScheds !== [],
+                'practicing_today' => $allScheds === [] || $todayScheds !== [],
+                'hours' => implode(', ', $times),
+                'quota' => $quotaToday,
+                'used'  => $usedToday,
+            ];
+        }
+
         return view('antrian/index', $this->sharedViewData([
-            'pageTitle'    => $visitType === 'igd' ? 'Pasien & Triase IGD' : 'Antrian Poliklinik Rawat Jalan',
-            'pageSubtitle' => $visitType === 'igd'
+            'pageTitle'       => $visitType === 'igd' ? 'Pasien & Triase IGD' : 'Antrian Poliklinik Rawat Jalan',
+            'pageSubtitle'    => $visitType === 'igd'
                 ? 'Daftar pasien Gawat Darurat diprioritaskan berdasarkan tingkat triase'
                 : 'Kelola panggilan antrian poliklinik Rawat Jalan dan mulai pemeriksaan RME',
-            'visits'       => $visits,
-            'polis'        => $polis,
-            'doctors'      => $doctors,
-            'filterDate'   => $date,
-            'filterPolyId' => $polyId,
-            'visitType'    => $visitType,
-            'voiceEnabled' => (int) ($setting['queue_voice_enabled'] ?? 1) === 1,
+            'visits'          => $visits,
+            'polis'           => $polis,
+            'doctors'         => $doctors,
+            'docScheduleInfo' => $docScheduleInfo,
+            'filterDate'      => $date,
+            'filterPolyId'    => $polyId,
+            'visitType'       => $visitType,
+            'voiceEnabled'    => (int) ($setting['queue_voice_enabled'] ?? 1) === 1,
         ]));
     }
 
@@ -94,6 +130,7 @@ class QueueController extends BaseController
             ->join('patients p', 'p.id = v.patient_id')
             ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
             ->where('v.id', $visitId)
+            ->where('v.branch_id', $this->branchId())
             ->get()
             ->getRowArray();
 
@@ -130,22 +167,48 @@ class QueueController extends BaseController
         ]);
     }
 
+    protected function resolveDisplayBranch(): array
+    {
+        $branchCode = strtoupper(trim((string) $this->request->getGet('branch')));
+        $branchParamId = (int) $this->request->getGet('branch_id');
+
+        $branch = null;
+        if ($branchCode !== '') {
+            $branch = $this->db->table('branches')->where('code', $branchCode)->where('is_active', 1)->get()->getRowArray();
+        } elseif ($branchParamId > 0) {
+            $branch = $this->db->table('branches')->where('id', $branchParamId)->where('is_active', 1)->get()->getRowArray();
+        }
+
+        if (! $branch) {
+            $branchId = $this->branchId();
+            $branch   = $this->db->table('branches')->where('id', $branchId)->get()->getRowArray();
+        }
+        if (! $branch) {
+            $branch = $this->db->table('branches')->orderBy('is_main', 'DESC')->orderBy('id', 'ASC')->get()->getRowArray();
+        }
+
+        return $branch ?: ['id' => 1, 'code' => 'PUSAT', 'name' => 'Cabang PUSAT'];
+    }
+
     public function display()
     {
-        $branchId = $this->branchId();
-        $setting  = $this->setting();
-        $branch   = $this->db->table('branches')->where('id', $branchId)->get()->getRowArray();
+        $branch   = $this->resolveDisplayBranch();
+        $branchId = (int) $branch['id'];
+        $setting  = clinic_setting($branchId);
+        $branches = $this->db->table('branches')->where('is_active', 1)->orderBy('is_main', 'DESC')->orderBy('id', 'ASC')->get()->getResultArray();
 
         return view('antrian/display', [
             'clinicSetting' => $setting,
             'branch'        => $branch,
+            'branches'      => $branches,
             'voiceEnabled'  => (int) ($setting['queue_voice_enabled'] ?? 1) === 1,
         ]);
     }
 
     public function displayData()
     {
-        $branchId = $this->branchId();
+        $branch   = $this->resolveDisplayBranch();
+        $branchId = (int) $branch['id'];
         $today    = date('Y-m-d');
 
         $currentCalls = $this->db->table('visits v')
@@ -195,6 +258,28 @@ class QueueController extends BaseController
             'server_time'      => date('H:i:s'),
             'server_timestamp' => (int) round(microtime(true) * 1000),
             'server_date'      => format_tgl_indo(date('Y-m-d')),
+        ]);
+    }
+
+    public function printTicket(int $visitId)
+    {
+        $visit = $this->db->table('visits v')
+            ->select('v.*, p.no_rm, p.full_name as patient_name, pol.name as poly_name, d.full_name as doctor_name')
+            ->join('patients p', 'p.id = v.patient_id')
+            ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
+            ->join('doctors d', 'd.id = v.doctor_id')
+            ->where('v.id', $visitId)
+            ->where('v.branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
+
+        if (! $visit) {
+            return redirect()->to('/antrian')->with('error', 'Tiket antrian tidak ditemukan.');
+        }
+
+        return view('antrian/print_ticket', [
+            'clinicSetting' => $this->setting(),
+            'visit'         => $visit,
         ]);
     }
 }

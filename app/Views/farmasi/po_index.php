@@ -100,6 +100,11 @@ foreach ($orders as $poRow) {
                                 <td><?= $badge ?></td>
                                 <td class="text-end">
                                     <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-light border js-open-po-print"
+                                            data-url="<?= base_url('farmasi/po/print/' . (int) $o['id'] . '?embed=1') ?>"
+                                            data-no="<?= esc($o['po_number']) ?>" title="Cetak PO">
+                                            <i class="bi bi-printer"></i>
+                                        </button>
                                         <?php if ($o['status'] === 'draft'): ?>
                                             <form action="<?= base_url('farmasi/po/status/' . (int) $o['id']) ?>" method="post" class="d-inline">
                                                 <?= csrf_field() ?>
@@ -145,7 +150,12 @@ foreach ($orders as $poRow) {
                 <div class="row g-3 mb-3">
                     <div class="col-md-5">
                         <label class="form-label small fw-semibold">Nama Supplier / PBF <span class="text-danger">*</span></label>
-                        <input type="text" name="supplier_name" class="form-control" placeholder="PT Kimia Farma Trading" required>
+                        <input type="text" name="supplier_name" list="poSuppliersList" class="form-control" placeholder="PT Kimia Farma Trading" required>
+                        <datalist id="poSuppliersList">
+                            <?php foreach ($suppliers ?? [] as $sp): ?>
+                                <option value="<?= esc($sp['name']) ?>"></option>
+                            <?php endforeach; ?>
+                        </datalist>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small fw-semibold">Telp Supplier</label>
@@ -191,6 +201,25 @@ foreach ($orders as $poRow) {
                 <button type="submit" class="btn btn-teal"><i class="bi bi-save me-1"></i>Simpan Purchase Order</button>
             </div>
         </form>
+    </div>
+</div>
+
+<!-- Modal Preview & Cetak PO (Same Tab Window) -->
+<div class="modal fade" id="modalPoPrint" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-printer text-teal me-2"></i>Cetak Purchase Order: <span id="poPrintNo" class="text-teal tabular-nums"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2 bg-light">
+                <iframe id="poPrintFrame" style="width:100%;height:540px;border:0;border-radius:8px;background:#fff;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-teal" id="btnPrintPoFrame"><i class="bi bi-printer me-1"></i>Cetak PO</button>
+            </div>
+        </div>
     </div>
 </div>
 <?= $this->endSection() ?>
@@ -247,5 +276,17 @@ $(document).on('click', '.js-remove-po-row', function () {
 $('#btnAddPoRow').on('click', buildPoRow);
 
 buildPoRow();
+
+const poPrintModal = new bootstrap.Modal(document.getElementById('modalPoPrint'));
+$(document).on('click', '.js-open-po-print', function () {
+    $('#poPrintNo').text($(this).data('no') || '');
+    $('#poPrintFrame').attr('src', $(this).data('url'));
+    poPrintModal.show();
+});
+$('#btnPrintPoFrame').on('click', function () {
+    const f = document.getElementById('poPrintFrame');
+    if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); }
+});
+$('#modalPoPrint').on('hidden.bs.modal', function () { $('#poPrintFrame').attr('src', 'about:blank'); });
 </script>
 <?= $this->endSection() ?>

@@ -28,7 +28,7 @@
                 <a href="<?= base_url('antrian/display') ?>" target="_blank" class="btn btn-outline-teal btn-sm">
                     <i class="bi bi-tv me-1"></i>Display TV
                 </a>
-                <?php if (can_access(['pendaftaran_kasir', 'perawat'])): ?>
+                <?php if (can_menu('registrasi')): ?>
                     <button type="button" class="btn <?= $isIgdMode ? 'btn-danger' : 'btn-teal' ?> btn-sm" data-bs-toggle="modal" data-bs-target="#modalRegistrasi">
                         <i class="bi bi-person-plus me-1"></i><?= $isIgdMode ? 'Tambah Registrasi IGD' : 'Tambah Registrasi RJ' ?>
                     </button>
@@ -112,7 +112,13 @@
                                             </button>
                                         <?php endif; ?>
 
-                                        <?php if (can_access(['perawat', 'dokter']) && $v['queue_status'] !== 'batal'): ?>
+                                        <button type="button" class="btn btn-light border js-open-ticket"
+                                            data-url="<?= base_url('antrian/ticket/' . (int) $v['id'] . '?embed=1') ?>"
+                                            data-no="<?= esc($v['queue_number']) ?>" title="Cetak Tiket Antrian">
+                                            <i class="bi bi-ticket-perforated"></i>
+                                        </button>
+
+                                        <?php if (can_menu($isIgdMode ? 'rme_igd' : 'rme_rj') && $v['queue_status'] !== 'batal'): ?>
                                             <a href="<?= base_url('rme/visit/' . (int) $v['id']) ?>" class="btn btn-teal">
                                                 <i class="bi bi-clipboard2-pulse me-1"></i>Periksa RME
                                             </a>
@@ -143,7 +149,7 @@
     </div>
 </div>
 
-<?php if (can_access(['pendaftaran_kasir', 'perawat'])): ?>
+<?php if (can_menu('registrasi')): ?>
 <!-- Modal Tambah Registrasi (RJ / IGD) -->
 <div class="modal fade" id="modalRegistrasi" tabindex="-1">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -250,7 +256,7 @@
                     </div>
 
                     <div class="row g-3 mb-3">
-                        <div class="col-md-6">
+                        <div class="col-md-<?= $isIgdMode ? '6' : '4' ?>">
                             <label class="form-label small fw-semibold">Penjamin / Pembayaran</label>
                             <select name="guarantor_type" id="guarantorSelect" class="form-select" required>
                                 <option value="umum">Umum / Pribadi</option>
@@ -258,7 +264,13 @@
                                 <option value="asuransi">Asuransi Lainnya</option>
                             </select>
                         </div>
-                        <div class="col-md-6 <?= $isIgdMode ? '' : 'd-none' ?>" id="bpjsSepWrapper">
+                        <?php if (! $isIgdMode): ?>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-semibold">Tgl Kunjungan / Booking</label>
+                            <input type="date" name="visit_date" class="form-control" value="<?= esc($filterDate ?: date('Y-m-d')) ?>" min="<?= date('Y-m-d') ?>" required>
+                        </div>
+                        <?php endif; ?>
+                        <div class="col-md-<?= $isIgdMode ? '6' : '4' ?> <?= $isIgdMode ? '' : 'd-none' ?>" id="bpjsSepWrapper">
                             <label class="form-label small fw-semibold">No. SEP / Rujukan BPJS (Opsional)</label>
                             <input type="text" name="bpjs_sep_no" class="form-control" placeholder="Contoh: SEP-20261214-0001">
                         </div>
@@ -302,6 +314,7 @@
                                     </option>
                                 <?php endforeach; ?>
                             </select>
+                            <div id="doctorScheduleBadge" class="small mt-1"></div>
                         </div>
                     </div>
 
@@ -322,6 +335,25 @@
     </div>
 </div>
 <?php endif; ?>
+
+<!-- Modal Cetak Tiket Antrian (Same Tab Window) -->
+<div class="modal fade" id="modalTicketPrint" tabindex="-1">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-ticket-perforated text-teal me-2"></i>Tiket Antrian <span id="ticketModalNo" class="text-teal tabular-nums"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2 bg-light">
+                <iframe id="ticketPrintFrame" style="width:100%;height:340px;border:0;border-radius:8px;background:#fff;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-teal btn-sm" id="btnPrintTicketFrame"><i class="bi bi-printer me-1"></i>Cetak Tiket</button>
+            </div>
+        </div>
+    </div>
+</div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -452,6 +484,31 @@ $(function () {
         }
     });
 
+    const DOC_SCHEDULE_INFO = <?= json_encode($docScheduleInfo ?? []) ?>;
+    function updateDoctorScheduleBadge() {
+        const docId = String($('#doctorSelect').val() || '');
+        const $badge = $('#doctorScheduleBadge');
+        if (!docId || !DOC_SCHEDULE_INFO[docId]) {
+            $badge.html('');
+            return;
+        }
+        const info = DOC_SCHEDULE_INFO[docId];
+        if (!info.has_schedules) {
+            $badge.html('<span class="text-muted"><i class="bi bi-clock me-1"></i>Jadwal fleksibel (kuota terbuka)</span>');
+            return;
+        }
+        if (!info.practicing_today && !<?= $isIgdMode ? 'true' : 'false' ?>) {
+            $badge.html('<span class="text-rose fw-semibold"><i class="bi bi-exclamation-circle me-1"></i>Tidak ada jadwal praktik hari ini</span>');
+            return;
+        }
+        const remaining = Math.max(0, (info.quota || 0) - (info.used || 0));
+        const cls = remaining > 0 ? 'text-teal' : 'text-rose fw-semibold';
+        $badge.html(`<span class="${cls}"><i class="bi bi-calendar-check me-1"></i>Praktik: ${info.hours || '24 Jam'} &bull; Sisa Kuota: ${remaining}/${info.quota}</span>`);
+    }
+
+    $('#doctorSelect').on('change', updateDoctorScheduleBadge);
+    updateDoctorScheduleBadge();
+
     $('#polySelect').on('change', function () {
         const polyId = $(this).val();
         $('#doctorSelect').empty().append('<option value="">-- Pilih Dokter --</option>');
@@ -463,6 +520,7 @@ $(function () {
             }
         });
         if (firstDoc) $('#doctorSelect').val(firstDoc);
+        updateDoctorScheduleBadge();
     });
 
     $('#formQuickPatient').on('submit', function (e) {
@@ -497,5 +555,17 @@ $(function () {
         bootstrap.Modal.getOrCreateInstance($modalReg[0]).show();
     }
 });
+
+const ticketPrintModal = new bootstrap.Modal(document.getElementById('modalTicketPrint'));
+$(document).on('click', '.js-open-ticket', function () {
+    $('#ticketModalNo').text($(this).data('no') || '');
+    $('#ticketPrintFrame').attr('src', $(this).data('url'));
+    ticketPrintModal.show();
+});
+$('#btnPrintTicketFrame').on('click', function () {
+    const f = document.getElementById('ticketPrintFrame');
+    if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); }
+});
+$('#modalTicketPrint').on('hidden.bs.modal', function () { $('#ticketPrintFrame').attr('src', 'about:blank'); });
 </script>
 <?= $this->endSection() ?>

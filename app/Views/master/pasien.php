@@ -6,9 +6,11 @@
         <div>
             <h6 class="mb-0 fw-bold"><i class="bi bi-person-vcard text-teal me-2"></i>Daftar Pasien Terdaftar</h6>
         </div>
+        <?php if (can_menu('registrasi')): ?>
         <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddPatient">
             <i class="bi bi-plus-lg me-1"></i>Tambah Pasien Baru
         </button>
+        <?php endif; ?>
     </div>
     <div class="kl-card-body">
         <?php if ($patients === []): ?>
@@ -64,10 +66,19 @@
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end">
-                                    <button type="button" class="btn btn-light btn-sm border js-edit-patient"
-                                        data-patient='<?= esc(json_encode($p), 'attr') ?>'>
-                                        <i class="bi bi-pencil-square me-1"></i>Edit
-                                    </button>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-light border js-open-pasien-card"
+                                            data-url="<?= base_url('master/pasien/card/' . (int) $p['id'] . '?embed=1') ?>"
+                                            data-rm="<?= esc($p['no_rm']) ?>" title="Cetak Kartu Pasien">
+                                            <i class="bi bi-person-badge"></i>
+                                        </button>
+                                        <?php if (can_menu('registrasi')): ?>
+                                        <button type="button" class="btn btn-light border js-edit-patient"
+                                            data-patient='<?= esc(json_encode($p), 'attr') ?>'>
+                                            <i class="bi bi-pencil-square me-1"></i>Edit
+                                        </button>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -257,10 +268,40 @@
         </form>
     </div>
 </div>
+
+<!-- Modal Cetak Kartu Pasien (Same Tab Window) -->
+<div class="modal fade" id="modalPasienCard" tabindex="-1">
+    <div class="modal-dialog modal-md modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-person-badge text-teal me-2"></i>Kartu Identitas Pasien <span id="pasienCardRm" class="text-teal tabular-nums"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2 bg-light">
+                <iframe id="pasienCardFrame" style="width:100%;height:330px;border:0;border-radius:8px;background:#fff;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-teal btn-sm" id="btnPrintPasienCard"><i class="bi bi-printer me-1"></i>Cetak Kartu</button>
+            </div>
+        </div>
+    </div>
+</div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
 <script>
+const pasienCardModal = new bootstrap.Modal(document.getElementById('modalPasienCard'));
+$(document).on('click', '.js-open-pasien-card', function () {
+    $('#pasienCardRm').text($(this).data('rm') || '');
+    $('#pasienCardFrame').attr('src', $(this).data('url'));
+    pasienCardModal.show();
+});
+$('#btnPrintPasienCard').on('click', function () {
+    const f = document.getElementById('pasienCardFrame');
+    if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); }
+});
+$('#modalPasienCard').on('hidden.bs.modal', function () { $('#pasienCardFrame').attr('src', 'about:blank'); });
 $(document).on('click', '.js-edit-patient', function () {
     const p = $(this).data('patient');
     $('#formEditPatient').attr('action', '<?= base_url('master/pasien/update/') ?>' + p.id);

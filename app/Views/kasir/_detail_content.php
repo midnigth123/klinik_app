@@ -45,14 +45,17 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
                                     <th class="text-end">Harga</th>
                                     <th class="text-end">Subtotal</th>
                                     <?php if ($isBpjs): ?>
-                                        <th class="text-center pe-3">Penjaminan</th>
+                                        <th class="text-center">Penjaminan</th>
+                                    <?php endif; ?>
+                                    <?php if (! $isSettled): ?>
+                                        <th class="text-end pe-3" style="width:46px;"></th>
                                     <?php endif; ?>
                                 </tr>
                             </thead>
                             <tbody>
                                 <?php if ($items === []): ?>
                                     <tr>
-                                        <td colspan="<?= $isBpjs ? 6 : 5 ?>" class="text-center text-muted py-4">
+                                        <td colspan="<?= ($isBpjs ? 6 : 5) + (! $isSettled ? 1 : 0) ?>" class="text-center text-muted py-4">
                                             Belum ada item tagihan pada kunjungan ini.
                                         </td>
                                     </tr>
@@ -70,7 +73,7 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
                                             <td class="text-end tabular-nums small"><?= format_rupiah($it['unit_price']) ?></td>
                                             <td class="text-end tabular-nums fw-semibold"><?= format_rupiah($it['subtotal']) ?></td>
                                             <?php if ($isBpjs): ?>
-                                                <td class="text-center pe-3">
+                                                <td class="text-center">
                                                     <?php if (! $isSettled): ?>
                                                         <form action="<?= base_url('kasir/toggle-bpjs/' . (int) $invoice['id'] . '/' . (int) $it['id']) ?>" method="post" class="d-inline js-toggle-bpjs-form">
                                                             <?= csrf_field() ?>
@@ -83,12 +86,50 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
                                                     <?php endif; ?>
                                                 </td>
                                             <?php endif; ?>
+                                            <?php if (! $isSettled): ?>
+                                                <td class="text-end pe-3">
+                                                    <?php if (($it['source_table'] ?? '') === 'manual'): ?>
+                                                        <form action="<?= base_url('kasir/delete-item/' . (int) $invoice['id'] . '/' . (int) $it['id']) ?>" method="post" class="d-inline js-del-invoice-item-form">
+                                                            <?= csrf_field() ?>
+                                                            <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-1" title="Hapus biaya manual"><i class="bi bi-trash"></i></button>
+                                                        </form>
+                                                    <?php endif; ?>
+                                                </td>
+                                            <?php endif; ?>
                                         </tr>
                                     <?php endforeach; ?>
                                 <?php endif; ?>
                             </tbody>
                         </table>
                     </div>
+
+                    <?php if (! $isSettled): ?>
+                        <div class="p-3 border-top bg-light">
+                            <div class="small fw-bold text-teal mb-2"><i class="bi bi-plus-circle me-1"></i>Tambah Item Biaya Tambahan (Opsional)</div>
+                            <form action="<?= base_url('kasir/add-item/' . (int) $invoice['id']) ?>" method="post" class="row g-2 align-items-end js-add-invoice-item-form">
+                                <?= csrf_field() ?>
+                                <div class="col-md-3">
+                                    <select name="item_type" class="form-select form-select-sm">
+                                        <option value="lainnya">Biaya Lainnya</option>
+                                        <option value="tindakan">Tindakan Tambahan</option>
+                                        <option value="administrasi">Administrasi / Surat</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <input type="text" name="item_name" class="form-control form-control-sm" placeholder="Uraian biaya (mis: Surat Sehat / Alkes)" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" name="qty" class="form-control form-control-sm tabular-nums" value="1" min="1" required>
+                                </div>
+                                <div class="col-md-2">
+                                    <input type="number" name="unit_price" class="form-control form-control-sm tabular-nums" placeholder="Tarif" min="0" required>
+                                </div>
+                                <div class="col-md-1">
+                                    <button type="submit" class="btn btn-teal btn-sm w-100" title="Tambah"><i class="bi bi-plus-lg"></i></button>
+                                </div>
+                            </form>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -184,6 +225,13 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
                             data-no="<?= esc($invoice['invoice_no']) ?>">
                             <i class="bi bi-printer me-1"></i>Cetak Kwitansi Pembayaran
                         </button>
+                        <form action="<?= base_url('kasir/void/' . (int) $invoice['id']) ?>" method="post" class="js-void-payment-form mb-2">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="void_reason" value="">
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                <i class="bi bi-arrow-counterclockwise me-1"></i>Void / Batalkan Pembayaran
+                            </button>
+                        </form>
                         <?php if ($isModal): ?>
                             <button type="button" class="btn btn-light border w-100" data-bs-dismiss="modal">Tutup</button>
                         <?php else: ?>

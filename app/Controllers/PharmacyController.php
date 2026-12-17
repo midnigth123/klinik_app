@@ -55,7 +55,8 @@ class PharmacyController extends BaseController
 
     public function updateItemsAndStatus(int $id)
     {
-        $rx = $this->db->table('prescriptions')->where('id', $id)->get()->getRowArray();
+        $branchId = $this->branchId();
+        $rx = $this->db->table('prescriptions')->where('id', $id)->where('branch_id', $branchId)->get()->getRowArray();
         if (! $rx) {
             return redirect()->back()->with('error', 'Resep tidak ditemukan.');
         }
@@ -71,15 +72,25 @@ class PharmacyController extends BaseController
         $now          = date('Y-m-d H:i:s');
         $userId       = (int) $this->session->get('user_id');
 
+        $billing = new BillingService();
+        $isInvoiceSettled = $billing->isInvoiceSettled((int) $rx['visit_id']);
+        if ($isInvoiceSettled && $targetStatus === 'batal') {
+            return redirect()->back()->with('error', 'Tagihan kunjungan sudah LUNAS / KLAIM BPJS. Lakukan Void di Kasir terlebih dahulu sebelum membatalkan resep.');
+        }
+
         $this->db->transStart();
 
-        // Update adjusted qty & signa
+        // Update adjusted qty & signa (block qty change if invoice is already settled)
         foreach ($itemIds as $idx => $iid) {
             $item = $this->db->table('prescription_items')->where('id', (int) $iid)->where('prescription_id', $id)->get()->getRowArray();
             if (! $item) {
                 continue;
             }
             $newQty   = max(1, (int) ($qtys[$idx] ?? $item['qty_dispensed']));
+            if ($isInvoiceSettled && $newQty !== (int) $item['qty_dispensed']) {
+                $this->db->transRollback();
+                return redirect()->back()->with('error', 'Tagihan kunjungan sudah LUNAS. Jumlah obat tidak boleh diubah sebelum Void di Kasir.');
+            }
             $newSigna = trim((string) ($signas[$idx] ?? $item['signa'])) ?: $item['signa'];
             $subtotal = $item['is_racikan'] ? (float) $item['subtotal'] : ((float) $item['unit_price'] * $newQty);
 
@@ -153,23 +164,24 @@ class PharmacyController extends BaseController
 
         $this->db->table('prescriptions')->where('id', $id)->update($updateRx);
 
-        // Sync pharmacy items to Cashier Invoice when siap_serah or diserahkan; clear if batal
-        $billing = new BillingService();
-        if (in_array($targetStatus, ['siap_serah', 'diserahkan'], true)) {
-            $latestItems = $this->db->table('prescription_items')->where('prescription_id', $id)->get()->getResultArray();
-            $billItems   = [];
-            foreach ($latestItems as $li) {
-                $billItems[] = [
-                    'item_code'    => 'RX-' . $id,
-                    'item_name'    => 'Obat: ' . $li['item_name'],
-                    'qty'          => (int) $li['qty_dispensed'],
-                    'unit_price'   => (float) $li['unit_price'],
-                    'bpjs_covered' => (int) $li['bpjs_covered'],
-                ];
+        // Sync pharmacy items to Cashier Invoice when siap_serah or diserahkan (skip overwrite if already settled)
+        if (! $isInvoiceSettled) {
+            if (in_array($targetStatus, ['siap_serah', 'diserahkan'], true)) {
+                $latestItems = $this->db->table('prescription_items')->where('prescription_id', $id)->get()->getResultArray();
+                $billItems   = [];
+                foreach ($latestItems as $li) {
+                    $billItems[] = [
+                        'item_code'    => 'RX-' . $id,
+                        'item_name'    => 'Obat: ' . $li['item_name'],
+                        'qty'          => (int) $li['qty_dispensed'],
+                        'unit_price'   => (float) $li['unit_price'],
+                        'bpjs_covered' => (int) $li['bpjs_covered'],
+                    ];
+                }
+                $billing->syncSourceItems((int) $rx['visit_id'], 'farmasi', 'prescriptions', $id, $billItems);
+            } elseif ($targetStatus === 'batal') {
+                $billing->syncSourceItems((int) $rx['visit_id'], 'farmasi', 'prescriptions', $id, []);
             }
-            $billing->syncSourceItems((int) $rx['visit_id'], 'farmasi', 'prescriptions', $id, $billItems);
-        } elseif ($targetStatus === 'batal') {
-            $billing->syncSourceItems((int) $rx['visit_id'], 'farmasi', 'prescriptions', $id, []);
         }
 
         $this->db->transComplete();
@@ -268,6 +280,7 @@ class PharmacyController extends BaseController
             ->join('visits v', 'v.id = pr.visit_id')
             ->join('doctors d', 'd.id = pr.doctor_id')
             ->where('pr.id', $id)
+            ->where('pr.branch_id', $this->branchId())
             ->get()
             ->getRowArray();
 

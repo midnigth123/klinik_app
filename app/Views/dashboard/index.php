@@ -21,14 +21,16 @@ $greeting = $hour < 11 ? 'Selamat Pagi' : ($hour < 15 ? 'Selamat Siang' : ($hour
             </p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <?php if (can_access(['pendaftaran_kasir', 'perawat'])): ?>
+            <?php if (can_menu('registrasi')): ?>
                 <a href="<?= base_url('antrian?type=rawat_jalan&register=1') ?>" class="btn btn-teal">
                     <i class="bi bi-person-plus me-1"></i>Registrasi Pasien
                 </a>
             <?php endif; ?>
-            <a href="<?= base_url('antrian/display') ?>" target="_blank" class="btn btn-outline-teal">
-                <i class="bi bi-tv me-1"></i>Display Antrian TV
-            </a>
+            <?php if (can_menu('display_tv')): ?>
+                <a href="<?= base_url('antrian/display') ?>" target="_blank" class="btn btn-outline-teal">
+                    <i class="bi bi-tv me-1"></i>Display Antrian TV
+                </a>
+            <?php endif; ?>
         </div>
     </div>
 </div>
@@ -97,19 +99,19 @@ $greeting = $hour < 11 ? 'Selamat Pagi' : ($hour < 15 ? 'Selamat Siang' : ($hour
                 <span>Akses Cepat Alur Pelayanan Klinik</span>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <?php if (can_access(['pendaftaran_kasir', 'perawat'])): ?>
+                <?php if (can_menu('registrasi')): ?>
                     <a href="<?= base_url('antrian?type=rawat_jalan&register=1') ?>" class="kl-shortcut-pill"><i class="bi bi-person-plus text-teal"></i>1. Registrasi</a>
                 <?php endif; ?>
-                <?php if (can_access(['pendaftaran_kasir', 'perawat', 'dokter'])): ?>
+                <?php if (can_any_menu(['antrian_rj', 'antrian_igd'])): ?>
                     <a href="<?= base_url('antrian') ?>" class="kl-shortcut-pill"><i class="bi bi-megaphone text-amber"></i>2. Antrian Poli</a>
                 <?php endif; ?>
-                <?php if (can_access(['perawat', 'dokter'])): ?>
+                <?php if (can_any_menu(['rme_rj', 'rme_igd'])): ?>
                     <a href="<?= base_url('rme') ?>" class="kl-shortcut-pill"><i class="bi bi-clipboard2-pulse text-primary"></i>3. Workspace RME</a>
                 <?php endif; ?>
-                <?php if (can_access(['apoteker'])): ?>
+                <?php if (can_menu('farmasi_resep')): ?>
                     <a href="<?= base_url('farmasi') ?>" class="kl-shortcut-pill"><i class="bi bi-capsule text-emerald"></i>4. Farmasi FEFO</a>
                 <?php endif; ?>
-                <?php if (can_access(['pendaftaran_kasir'])): ?>
+                <?php if (can_menu('kasir')): ?>
                     <a href="<?= base_url('kasir') ?>" class="kl-shortcut-pill"><i class="bi bi-cash-coin text-dark"></i>5. Kasir &amp; Kwitansi</a>
                 <?php endif; ?>
             </div>
@@ -174,11 +176,11 @@ $greeting = $hour < 11 ? 'Selamat Pagi' : ($hour < 15 ? 'Selamat Siang' : ($hour
                                         </td>
                                         <td><?= queue_status_badge($q['queue_status']) ?></td>
                                         <td class="text-end pe-3">
-                                            <?php if (can_access(['perawat', 'dokter'])): ?>
+                                            <?php if (can_menu(($q['visit_type'] ?? 'rawat_jalan') === 'igd' ? 'rme_igd' : 'rme_rj')): ?>
                                                 <a href="<?= base_url('rme/visit/' . (int) $q['id']) ?>" class="btn btn-teal btn-sm">
                                                     <i class="bi bi-clipboard2-pulse me-1"></i>Buka RME
                                                 </a>
-                                            <?php else: ?>
+                                            <?php elseif (can_any_menu(['antrian_rj', 'antrian_igd'])): ?>
                                                 <a href="<?= base_url('antrian') ?>" class="btn btn-light btn-sm border">Detail</a>
                                             <?php endif; ?>
                                         </td>
@@ -197,7 +199,7 @@ $greeting = $hour < 11 ? 'Selamat Pagi' : ($hour < 15 ? 'Selamat Siang' : ($hour
         <div class="kl-card h-100">
             <div class="kl-card-header">
                 <h6 class="mb-0 fw-bold"><i class="bi bi-exclamation-circle text-amber me-2"></i>Stok Obat Menipis</h6>
-                <?php if (can_access(['apoteker'])): ?>
+                <?php if (can_menu('farmasi_obat')): ?>
                     <a href="<?= base_url('master/obat') ?>" class="btn btn-light btn-sm border">Kelola Obat</a>
                 <?php endif; ?>
             </div>

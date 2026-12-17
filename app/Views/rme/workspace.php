@@ -45,6 +45,11 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
         </div>
 
         <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-teal btn-sm js-open-rme-print"
+                data-title="Resume Medis — <?= esc($visit['no_registrasi']) ?>"
+                data-url="<?= base_url('rme/visit/' . (int) $visit['id'] . '/resume?embed=1') ?>">
+                <i class="bi bi-file-earmark-medical me-1"></i>Resume Medis
+            </button>
             <button type="button" class="btn btn-outline-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalHistory">
                 <i class="bi bi-clock-history me-1"></i>Riwayat Kunjungan (<?= count($historyVisits) ?>)
             </button>
@@ -87,6 +92,12 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
         <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLab" type="button">
             <i class="bi bi-droplet-half me-1"></i>4. Order Lab
             <span class="badge bg-info-subtle text-info-emphasis ms-1 tabular-nums"><?= count($labOrders) ?></span>
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabLetters" type="button">
+            <i class="bi bi-envelope-paper me-1"></i>5. Surat &amp; Consent
+            <span class="badge bg-secondary-subtle text-dark ms-1 tabular-nums"><?= count($letters ?? []) ?></span>
         </button>
     </li>
 </ul>
@@ -734,6 +745,141 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
             </div>
         </div>
     </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: SURAT MEDIS & INFORMED CONSENT                                 -->
+    <!-- ===================================================================== -->
+    <div class="tab-pane fade kl-card-body" id="tabLetters">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3"><i class="bi bi-file-earmark-plus me-1"></i>Buat Surat Keterangan / Rujukan / Consent</h6>
+                <form id="formClinicLetter">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Jenis Dokumen <span class="text-danger">*</span></label>
+                        <select name="letter_type" id="letterTypeSelect" class="form-select form-select-sm" required>
+                            <option value="sakit">Surat Keterangan Sakit</option>
+                            <option value="sehat">Surat Keterangan Sehat</option>
+                            <option value="rujukan">Surat Rujukan Pasien (FKTP / Spesialis)</option>
+                            <option value="informed_consent">Informed Consent Tindakan Medis</option>
+                        </select>
+                    </div>
+
+                    <div id="letterFieldsSakit" class="js-letter-fields row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Lama Istirahat (Hari)</label>
+                            <input type="number" name="rest_days" class="form-control form-control-sm" value="2" min="1" max="30">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Mulai Tanggal</label>
+                            <input type="date" name="start_date" class="form-control form-control-sm" value="<?= date('Y-m-d') ?>">
+                        </div>
+                    </div>
+
+                    <div id="letterFieldsSehat" class="js-letter-fields row g-2 mb-2 d-none">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Tekanan Darah</label>
+                            <input type="text" name="bp" class="form-control form-control-sm" value="<?= ($assessment['bp_systolic'] ?? '') ? esc($assessment['bp_systolic'] . '/' . $assessment['bp_diastolic'] . ' mmHg') : '120/80 mmHg' ?>">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">BB / TB</label>
+                            <input type="text" name="weight_height" class="form-control form-control-sm" value="<?= ($assessment['weight_kg'] ?? '') ? esc($assessment['weight_kg'] . ' kg / ' . $assessment['height_cm'] . ' cm') : '-' ?>">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">Buta Warna</label>
+                            <select name="color_blind" class="form-select form-select-sm">
+                                <option value="Tidak">Tidak Buta Warna</option>
+                                <option value="Parsial">Parsial</option>
+                                <option value="Total">Total</option>
+                            </select>
+                        </div>
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">Keperluan Surat</label>
+                            <input type="text" name="purpose" class="form-control form-control-sm" placeholder="Melamar Kerja / Pendidikan / SIM">
+                        </div>
+                    </div>
+
+                    <div id="letterFieldsRujukan" class="js-letter-fields row g-2 mb-2 d-none">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">RS / Faskes Tujuan</label>
+                            <input type="text" name="referral_to" class="form-control form-control-sm" placeholder="RSUD / RS Rujukan">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Poli Tujuan</label>
+                            <input type="text" name="referral_poli" class="form-control form-control-sm" placeholder="Poli Penyakit Dalam / Bedah">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Diagnosa Kerja / ICD-10</label>
+                            <input type="text" name="diagnosis" class="form-control form-control-sm" placeholder="Diagnosa sementara & kode ICD-10">
+                        </div>
+                    </div>
+
+                    <div id="letterFieldsConsent" class="js-letter-fields row g-2 mb-2 d-none">
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Nama Tindakan Medis</label>
+                            <input type="text" name="action_name" class="form-control form-control-sm" placeholder="mis: Hecting Luka / Ekstraksi Gigi / Nebulizer">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Penjelasan Risiko &amp; Manfaat</label>
+                            <input type="text" name="risk_info" class="form-control form-control-sm" value="Telah dijelaskan tujuan, manfaat, risiko, dan alternatif tindakan kepada pasien/wali.">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Keputusan</label>
+                            <select name="consent_decision" class="form-select form-select-sm">
+                                <option value="SETUJU DILAKUKAN TINDAKAN">SETUJU</option>
+                                <option value="MENOLAK TINDAKAN">MENOLAK</option>
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Nama Penandatangan</label>
+                            <input type="text" name="signer_name" class="form-control form-control-sm" value="<?= esc($visit['patient_name']) ?>">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Hubungan</label>
+                            <input type="text" name="signer_relation" class="form-control form-control-sm" value="Pasien Sendiri">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Catatan / Keterangan Tambahan</label>
+                        <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Opsional..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-teal btn-sm w-100" id="btnSaveLetter">
+                        <i class="bi bi-check2-circle me-1"></i>Terbitkan Surat / Dokumen Medis
+                    </button>
+                </form>
+            </div>
+
+            <div class="col-lg-7">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3"><i class="bi bi-archive me-1"></i>Daftar Surat &amp; Consent Kunjungan Ini</h6>
+                <?php if (($letters ?? []) === []): ?>
+                    <div class="kl-empty-state py-4">
+                        <i class="bi bi-envelope-open"></i>
+                        <div class="fw-semibold">Belum ada surat medis diterbitkan</div>
+                    </div>
+                <?php else: ?>
+                    <?php
+                    $lLabels = ['sakit' => 'Surat Sakit', 'sehat' => 'Surat Sehat', 'rujukan' => 'Surat Rujukan', 'informed_consent' => 'Informed Consent'];
+                    ?>
+                    <div class="list-group list-group-flush">
+                        <?php foreach ($letters as $lt): ?>
+                            <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge badge-teal me-1"><?= esc($lLabels[$lt['letter_type']] ?? $lt['letter_type']) ?></span>
+                                    <strong class="tabular-nums small"><?= esc($lt['letter_no']) ?></strong>
+                                    <div class="text-muted small"><?= format_tgl_indo($lt['letter_date']) ?> &bull; <?= esc($lt['doctor_name']) ?></div>
+                                </div>
+                                <button type="button" class="btn btn-outline-teal btn-sm js-open-rme-print"
+                                    data-title="<?= esc(($lLabels[$lt['letter_type']] ?? 'Surat') . ' — ' . $lt['letter_no']) ?>"
+                                    data-url="<?= base_url('rme/letter/' . (int) $lt['id'] . '/print?embed=1') ?>">
+                                    <i class="bi bi-printer me-1"></i>Preview &amp; Cetak
+                                </button>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- MODAL RIWAYAT KUNJUNGAN PASIEN -->
@@ -806,6 +952,141 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
             </div>
         </div>
     </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 5: SURAT MEDIS & INFORMED CONSENT                                 -->
+    <!-- ===================================================================== -->
+    <div class="tab-pane fade kl-card-body" id="tabLetters">
+        <div class="row g-4">
+            <div class="col-lg-5">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3"><i class="bi bi-file-earmark-plus me-1"></i>Buat Surat Keterangan / Rujukan / Consent</h6>
+                <form id="formClinicLetter">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Jenis Dokumen <span class="text-danger">*</span></label>
+                        <select name="letter_type" id="letterTypeSelect" class="form-select form-select-sm" required>
+                            <option value="sakit">Surat Keterangan Sakit</option>
+                            <option value="sehat">Surat Keterangan Sehat</option>
+                            <option value="rujukan">Surat Rujukan Pasien (FKTP / Spesialis)</option>
+                            <option value="informed_consent">Informed Consent Tindakan Medis</option>
+                        </select>
+                    </div>
+
+                    <div id="letterFieldsSakit" class="js-letter-fields row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Lama Istirahat (Hari)</label>
+                            <input type="number" name="rest_days" class="form-control form-control-sm" value="2" min="1" max="30">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Mulai Tanggal</label>
+                            <input type="date" name="start_date" class="form-control form-control-sm" value="<?= date('Y-m-d') ?>">
+                        </div>
+                    </div>
+
+                    <div id="letterFieldsSehat" class="js-letter-fields row g-2 mb-2 d-none">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Tekanan Darah</label>
+                            <input type="text" name="bp" class="form-control form-control-sm" value="<?= ($assessment['bp_systolic'] ?? '') ? esc($assessment['bp_systolic'] . '/' . $assessment['bp_diastolic'] . ' mmHg') : '120/80 mmHg' ?>">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">BB / TB</label>
+                            <input type="text" name="weight_height" class="form-control form-control-sm" value="<?= ($assessment['weight_kg'] ?? '') ? esc($assessment['weight_kg'] . ' kg / ' . $assessment['height_cm'] . ' cm') : '-' ?>">
+                        </div>
+                        <div class="col-5">
+                            <label class="form-label small fw-semibold">Buta Warna</label>
+                            <select name="color_blind" class="form-select form-select-sm">
+                                <option value="Tidak">Tidak Buta Warna</option>
+                                <option value="Parsial">Parsial</option>
+                                <option value="Total">Total</option>
+                            </select>
+                        </div>
+                        <div class="col-7">
+                            <label class="form-label small fw-semibold">Keperluan Surat</label>
+                            <input type="text" name="purpose" class="form-control form-control-sm" placeholder="Melamar Kerja / Pendidikan / SIM">
+                        </div>
+                    </div>
+
+                    <div id="letterFieldsRujukan" class="js-letter-fields row g-2 mb-2 d-none">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">RS / Faskes Tujuan</label>
+                            <input type="text" name="referral_to" class="form-control form-control-sm" placeholder="RSUD / RS Rujukan">
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Poli Tujuan</label>
+                            <input type="text" name="referral_poli" class="form-control form-control-sm" placeholder="Poli Penyakit Dalam / Bedah">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Diagnosa Kerja / ICD-10</label>
+                            <input type="text" name="diagnosis" class="form-control form-control-sm" placeholder="Diagnosa sementara & kode ICD-10">
+                        </div>
+                    </div>
+
+                    <div id="letterFieldsConsent" class="js-letter-fields row g-2 mb-2 d-none">
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Nama Tindakan Medis</label>
+                            <input type="text" name="action_name" class="form-control form-control-sm" placeholder="mis: Hecting Luka / Ekstraksi Gigi / Nebulizer">
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Penjelasan Risiko &amp; Manfaat</label>
+                            <input type="text" name="risk_info" class="form-control form-control-sm" value="Telah dijelaskan tujuan, manfaat, risiko, dan alternatif tindakan kepada pasien/wali.">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Keputusan</label>
+                            <select name="consent_decision" class="form-select form-select-sm">
+                                <option value="SETUJU DILAKUKAN TINDAKAN">SETUJU</option>
+                                <option value="MENOLAK TINDAKAN">MENOLAK</option>
+                            </select>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Nama Penandatangan</label>
+                            <input type="text" name="signer_name" class="form-control form-control-sm" value="<?= esc($visit['patient_name']) ?>">
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Hubungan</label>
+                            <input type="text" name="signer_relation" class="form-control form-control-sm" value="Pasien Sendiri">
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Catatan / Keterangan Tambahan</label>
+                        <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Opsional..."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-teal btn-sm w-100" id="btnSaveLetter">
+                        <i class="bi bi-check2-circle me-1"></i>Terbitkan Surat / Dokumen Medis
+                    </button>
+                </form>
+            </div>
+
+            <div class="col-lg-7">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3"><i class="bi bi-archive me-1"></i>Daftar Surat &amp; Consent Kunjungan Ini</h6>
+                <?php if (($letters ?? []) === []): ?>
+                    <div class="kl-empty-state py-4">
+                        <i class="bi bi-envelope-open"></i>
+                        <div class="fw-semibold">Belum ada surat medis diterbitkan</div>
+                    </div>
+                <?php else: ?>
+                    <?php
+                    $lLabels = ['sakit' => 'Surat Sakit', 'sehat' => 'Surat Sehat', 'rujukan' => 'Surat Rujukan', 'informed_consent' => 'Informed Consent'];
+                    ?>
+                    <div class="list-group list-group-flush">
+                        <?php foreach ($letters as $lt): ?>
+                            <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="badge badge-teal me-1"><?= esc($lLabels[$lt['letter_type']] ?? $lt['letter_type']) ?></span>
+                                    <strong class="tabular-nums small"><?= esc($lt['letter_no']) ?></strong>
+                                    <div class="text-muted small"><?= format_tgl_indo($lt['letter_date']) ?> &bull; <?= esc($lt['doctor_name']) ?></div>
+                                </div>
+                                <button type="button" class="btn btn-outline-teal btn-sm js-open-rme-print"
+                                    data-title="<?= esc(($lLabels[$lt['letter_type']] ?? 'Surat') . ' — ' . $lt['letter_no']) ?>"
+                                    data-url="<?= base_url('rme/letter/' . (int) $lt['id'] . '/print?embed=1') ?>">
+                                    <i class="bi bi-printer me-1"></i>Preview &amp; Cetak
+                                </button>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- MODAL ADDENDUM / REVISI TERLOG -->
@@ -853,6 +1134,25 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                     <i class="bi bi-box-arrow-up-right me-1"></i>Buka Ukuran Penuh
                 </a>
                 <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PREVIEW & CETAK DOKUMEN RME (RESUME / SURAT) -->
+<div class="modal fade" id="modalRmePrint" tabindex="-1">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-printer text-teal me-2"></i><span id="rmePrintTitle">Preview Dokumen</span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2 bg-light">
+                <iframe id="rmePrintFrame" style="width:100%;height:580px;border:0;border-radius:8px;background:#fff;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-teal" id="btnPrintRmeFrame"><i class="bi bi-printer me-1"></i>Cetak Dokumen</button>
             </div>
         </div>
     </div>
@@ -1643,6 +1943,52 @@ $('#btnFinishVisit').on('click', function () {
             $('#usgPreviewBody').html(`<iframe src="${url}" style="width:100%;height:70vh;border:none;border-radius:6px;"></iframe>`);
         }
         usgModal.show();
+    });
+})();
+
+// =========================================================================
+// SURAT MEDIS, CONSENT & PREVIEW CETAK RESUME / SURAT
+// =========================================================================
+(function () {
+    const mapFields = {
+        sakit: '#letterFieldsSakit',
+        sehat: '#letterFieldsSehat',
+        rujukan: '#letterFieldsRujukan',
+        informed_consent: '#letterFieldsConsent'
+    };
+    $('#letterTypeSelect').on('change', function () {
+        $('.js-letter-fields').addClass('d-none');
+        const sel = mapFields[$(this).val()];
+        if (sel) $(sel).removeClass('d-none');
+    });
+
+    $('#formClinicLetter').on('submit', function (e) {
+        e.preventDefault();
+        const $btn = $('#btnSaveLetter');
+        KlinikUI.setBtnLoading($btn, true, 'Menerbitkan...');
+        $.post('<?= base_url('rme/visit/' . (int) $visit['id'] . '/letter') ?>', $(this).serialize())
+            .done(res => {
+                KlinikUI.toastSuccess(res.message);
+                setTimeout(() => location.reload(), 650);
+            })
+            .fail(xhr => KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal menerbitkan surat medis.'))
+            .always(() => KlinikUI.setBtnLoading($btn, false));
+    });
+
+    const $printModalEl = $('#modalRmePrint');
+    const printModal = $printModalEl.length ? new bootstrap.Modal($printModalEl[0]) : null;
+    $(document).on('click', '.js-open-rme-print', function () {
+        if (!printModal) return;
+        $('#rmePrintTitle').text($(this).data('title') || 'Cetak Dokumen RME');
+        $('#rmePrintFrame').attr('src', $(this).data('url'));
+        printModal.show();
+    });
+    $('#btnPrintRmeFrame').on('click', function () {
+        const f = document.getElementById('rmePrintFrame');
+        if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); }
+    });
+    $printModalEl.on('hidden.bs.modal', function () {
+        $('#rmePrintFrame').attr('src', 'about:blank');
     });
 })();
 </script>

@@ -68,6 +68,17 @@ class BillingService
         return $invoiceData;
     }
 
+    public function isInvoiceSettled(int $visitId): bool
+    {
+        $invoice = $this->db->table('invoices')
+            ->select('status')
+            ->where('visit_id', $visitId)
+            ->get()
+            ->getRowArray();
+
+        return $invoice ? in_array($invoice['status'], ['lunas', 'klaim_bpjs'], true) : false;
+    }
+
     /**
      * Sinkronisasi item tagihan berdasarkan sumber (mis. CPPT tindakan, Lab order, Farmasi resep).
      *
@@ -78,7 +89,10 @@ class BillingService
         $invoice = $this->ensureInvoiceForVisit($visitId);
         $invoiceId = (int) $invoice['id'];
 
-        // Do not overwrite already settled/paid invoices silently unless recalculated cleanly; allow adding only if not finalized
+        if (in_array($invoice['status'], ['lunas', 'klaim_bpjs'], true)) {
+            throw new \RuntimeException('Tagihan kunjungan ini sudah berstatus ' . strtoupper($invoice['status']) . ' dan terkunci. Lakukan Void Pembayaran di Kasir terlebih dahulu jika ada perubahan item.');
+        }
+
         $this->db->table('invoice_items')
             ->where('invoice_id', $invoiceId)
             ->where('item_type', $itemType)

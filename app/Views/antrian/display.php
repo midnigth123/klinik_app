@@ -204,6 +204,15 @@
     </div>
 
     <div class="d-flex align-items-center gap-2">
+        <?php if (! empty($branches) && count($branches) > 1): ?>
+            <select class="form-select form-select-sm rounded-3" style="width:auto;" onchange="if(this.value) location.href='<?= base_url('antrian/display') ?>?branch=' + encodeURIComponent(this.value)" title="Pilih Cabang Display">
+                <?php foreach ($branches as $b): ?>
+                    <option value="<?= esc($b['code']) ?>" <?= ((int) $b['id'] === (int) ($branch['id'] ?? 0)) ? 'selected' : '' ?>>
+                        <?= esc($b['code']) ?> — <?= esc($b['name']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        <?php endif; ?>
         <?php if ($voiceEnabled): ?>
             <button type="button" class="btn btn-light border btn-sm rounded-3 px-3 py-2" id="btnTvAudioToggle" title="Aktifkan / Tes Suara Panggilan">
                 <i class="bi bi-volume-up-fill text-teal me-1"></i><span class="small fw-semibold" id="tvAudioLabel">Suara Aktif</span>
@@ -348,7 +357,7 @@ $('#btnTvFullscreen').on('click', function () {
 });
 
 function refreshDisplay() {
-    $.getJSON('<?= base_url('antrian/display-data') ?>', function (res) {
+    $.getJSON('<?= base_url('antrian/display-data') ?>?branch=<?= urlencode((string) ($branch['code'] ?? 'PUSAT')) ?>', function (res) {
         if (res.server_timestamp) {
             serverClockOffsetMs = Number(res.server_timestamp) - Date.now();
         }

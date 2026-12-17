@@ -23,6 +23,12 @@ class AuthController extends BaseController
             return redirect()->back()->withInput()->with('error', 'Username/Email dan Password wajib diisi.');
         }
 
+        $throttler = \Config\Services::throttler();
+        $throttleKey = 'login_' . md5((string) $this->request->getIPAddress() . '|' . strtolower($identity));
+        if (! $throttler->check($throttleKey, 6, MINUTE)) {
+            return redirect()->back()->withInput()->with('error', 'Terlalu banyak percobaan login. Silakan tunggu 1 menit sebelum mencoba kembali.');
+        }
+
         $user = $this->db->table('users')
             ->groupStart()
                 ->where('username', $identity)
@@ -113,5 +119,51 @@ class AuthController extends BaseController
         );
 
         return redirect()->back()->with('success', 'Cabang aktif diganti ke ' . $branch['code'] . ' (' . $branch['name'] . ').');
+    }
+
+    public function profile()
+    {
+        $userId = (int) $this->session->get('user_id');
+        $user = $this->db->table('users u')
+            ->select('u.*, b.code as branch_code, b.name as branch_name')
+            ->join('branches b', 'b.id = u.branch_id', 'left')
+            ->where('u.id', $userId)
+            ->get()
+            ->getRowArray();
+
+        return view('auth/profile', $this->sharedViewData([
+            'pageTitle'    => 'Profil Saya & Keamanan Akun',
+            'pageSubtitle' => 'Informasi akun pengguna dan pembaruan password mandiri',
+            'userProfile'  => $user,
+        ]));
+    }
+
+    public function updatePassword()
+    {
+        $userId      = (int) $this->session->get('user_id');
+        $currentPass = (string) $this->request->getPost('current_password');
+        $newPass     = (string) $this->request->getPost('new_password');
+        $confirmPass = (string) $this->request->getPost('confirm_password');
+
+        if ($currentPass === '' || $newPass === '' || strlen($newPass) < 6) {
+            return redirect()->back()->with('error', 'Password baru minimal 6 karakter dan seluruh kolom wajib diisi.');
+        }
+        if ($newPass !== $confirmPass) {
+            return redirect()->back()->with('error', 'Konfirmasi password baru tidak cocok.');
+        }
+
+        $user = $this->db->table('users')->where('id', $userId)->get()->getRowArray();
+        if (! $user || ! password_verify($currentPass, $user['password_hash'])) {
+            return redirect()->back()->with('error', 'Password lama Anda tidak sesuai.');
+        }
+
+        $this->db->table('users')->where('id', $userId)->update([
+            'password_hash' => password_hash($newPass, PASSWORD_BCRYPT),
+            'updated_at'    => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->audit->log('CHANGE_PASSWORD', 'users', $userId, 'User memperbarui password secara mandiri: ' . $user['username']);
+
+        return redirect()->to('/profil')->with('success', 'Password Anda berhasil diperbarui.');
     }
 }

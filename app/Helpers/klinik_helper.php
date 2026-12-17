@@ -78,6 +78,20 @@ if (! function_exists('can_access')) {
     }
 }
 
+if (! function_exists('can_menu')) {
+    function can_menu(string $menuKey): bool
+    {
+        return \App\Libraries\RbacRegistry::hasPermission((string) session()->get('role'), $menuKey);
+    }
+}
+
+if (! function_exists('can_any_menu')) {
+    function can_any_menu(array $menuKeys): bool
+    {
+        return \App\Libraries\RbacRegistry::hasAnyPermission((string) session()->get('role'), $menuKeys);
+    }
+}
+
 if (! function_exists('active_branch_id')) {
     function active_branch_id(): int
     {

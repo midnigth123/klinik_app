@@ -4,9 +4,16 @@
 <div class="kl-card">
     <div class="kl-card-header">
         <h6 class="mb-0 fw-bold"><i class="bi bi-shield-lock text-teal me-2"></i>Daftar Pengguna &amp; Hak Akses (RBAC)</h6>
-        <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddUser">
-            <i class="bi bi-plus-lg me-1"></i>Tambah User
-        </button>
+        <div class="d-flex gap-2 flex-wrap">
+            <?php if (can_menu('sistem_rbac')): ?>
+                <a href="<?= base_url('master/rbac') ?>" class="btn btn-outline-teal btn-sm">
+                    <i class="bi bi-key me-1"></i>Atur Role Akses
+                </a>
+            <?php endif; ?>
+            <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddUser">
+                <i class="bi bi-plus-lg me-1"></i>Tambah User
+            </button>
+        </div>
     </div>
     <div class="kl-card-body">
         <div class="table-responsive">

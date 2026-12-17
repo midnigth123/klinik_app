@@ -46,6 +46,7 @@
                             <th>Detail Batch &amp; Expired Date (Stok FEFO)</th>
                             <th>Total Nilai</th>
                             <th>Petugas</th>
+                            <th class="text-end">Cetak</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -73,6 +74,13 @@
                                 </td>
                                 <td class="tabular-nums fw-bold"><?= format_rupiah($r['total_amount']) ?></td>
                                 <td class="small"><?= esc($r['receiver_name'] ?: '-') ?></td>
+                                <td class="text-end">
+                                    <button type="button" class="btn btn-light btn-sm border js-open-grn-print"
+                                        data-url="<?= base_url('farmasi/penerimaan/print/' . (int) $r['id'] . '?embed=1') ?>"
+                                        data-no="<?= esc($r['receipt_number']) ?>" title="Cetak Bukti Penerimaan">
+                                        <i class="bi bi-printer"></i>
+                                    </button>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -81,4 +89,39 @@
         <?php endif; ?>
     </div>
 </div>
+
+<!-- Modal Preview & Cetak Bukti Penerimaan (Same Tab Window) -->
+<div class="modal fade" id="modalGrnPrint" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-printer text-teal me-2"></i>Bukti Penerimaan (GRN): <span id="grnPrintNo" class="text-teal tabular-nums"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2 bg-light">
+                <iframe id="grnPrintFrame" style="width:100%;height:540px;border:0;border-radius:8px;background:#fff;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-teal" id="btnPrintGrnFrame"><i class="bi bi-printer me-1"></i>Cetak GRN</button>
+            </div>
+        </div>
+    </div>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+const grnPrintModal = new bootstrap.Modal(document.getElementById('modalGrnPrint'));
+$(document).on('click', '.js-open-grn-print', function () {
+    $('#grnPrintNo').text($(this).data('no') || '');
+    $('#grnPrintFrame').attr('src', $(this).data('url'));
+    grnPrintModal.show();
+});
+$('#btnPrintGrnFrame').on('click', function () {
+    const f = document.getElementById('grnPrintFrame');
+    if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); }
+});
+$('#modalGrnPrint').on('hidden.bs.modal', function () { $('#grnPrintFrame').attr('src', 'about:blank'); });
+</script>
 <?= $this->endSection() ?>

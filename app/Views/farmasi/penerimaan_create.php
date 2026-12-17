@@ -37,7 +37,12 @@
             <div class="row g-3 mb-3">
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">Supplier / PBF <span class="text-danger">*</span></label>
-                    <input type="text" name="supplier_name" class="form-control" value="<?= esc($selectedPo['supplier_name'] ?? '') ?>" required placeholder="PT Kimia Farma Trading">
+                    <input type="text" name="supplier_name" list="grnSuppliersList" class="form-control" value="<?= esc($selectedPo['supplier_name'] ?? '') ?>" required placeholder="PT Kimia Farma Trading">
+                    <datalist id="grnSuppliersList">
+                        <?php foreach ($suppliers ?? [] as $sp): ?>
+                            <option value="<?= esc($sp['name']) ?>"></option>
+                        <?php endforeach; ?>
+                    </datalist>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">No. Faktur / Surat Jalan Supplier</label>

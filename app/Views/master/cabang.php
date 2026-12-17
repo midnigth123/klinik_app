@@ -90,9 +90,14 @@
         <div class="kl-card h-100">
             <div class="kl-card-header">
                 <h6 class="mb-0 fw-bold"><i class="bi bi-diagram-3 text-teal me-2"></i>Daftar Cabang (Database Pusat: <code>db_klinik</code>)</h6>
-                <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddBranch">
-                    <i class="bi bi-plus-lg me-1"></i>Tambah Cabang
-                </button>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="<?= base_url('master/cabang/backup') ?>" class="btn btn-outline-teal btn-sm" title="Unduh backup SQL penuh database db_klinik">
+                        <i class="bi bi-database-down me-1"></i>Backup SQL
+                    </a>
+                    <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddBranch">
+                        <i class="bi bi-plus-lg me-1"></i>Tambah Cabang
+                    </button>
+                </div>
             </div>
             <div class="kl-card-body">
                 <div class="list-group list-group-flush">
@@ -104,19 +109,27 @@
                                     <?php if ((int) $b['is_main'] === 1): ?>
                                         <span class="badge badge-emerald">Utama</span>
                                     <?php endif; ?>
+                                    <?php if ((int) $b['is_active'] !== 1): ?>
+                                        <span class="badge bg-secondary">Non-aktif</span>
+                                    <?php endif; ?>
                                     <div class="fw-bold mt-1"><?= esc($b['name']) ?></div>
                                     <div class="small text-muted"><?= esc($b['address'] ?: '-') ?> &bull; <?= esc($b['phone'] ?: '-') ?></div>
                                     <div class="small text-muted">SATUSEHAT Org ID: <code><?= esc($b['satusehat_org_id'] ?: '-') ?></code></div>
                                 </div>
-                                <?php if ((int) $b['id'] === (int) ($activeBranch['id'] ?? 0)): ?>
-                                    <span class="badge bg-primary-subtle text-primary">Cabang Aktif</span>
-                                <?php else: ?>
-                                    <form action="<?= base_url('switch-branch') ?>" method="post">
-                                        <?= csrf_field() ?>
-                                        <input type="hidden" name="branch_id" value="<?= (int) $b['id'] ?>">
-                                        <button type="submit" class="btn btn-outline-teal btn-sm">Aktifkan</button>
-                                    </form>
-                                <?php endif; ?>
+                                <div class="d-flex align-items-center gap-1">
+                                    <button type="button" class="btn btn-light btn-sm border js-edit-branch" data-branch='<?= esc(json_encode($b), 'attr') ?>'>
+                                        <i class="bi bi-pencil-square"></i>
+                                    </button>
+                                    <?php if ((int) $b['id'] === (int) ($activeBranch['id'] ?? 0)): ?>
+                                        <span class="badge bg-primary-subtle text-primary">Cabang Aktif</span>
+                                    <?php elseif ((int) $b['is_active'] === 1): ?>
+                                        <form action="<?= base_url('switch-branch') ?>" method="post">
+                                            <?= csrf_field() ?>
+                                            <input type="hidden" name="branch_id" value="<?= (int) $b['id'] ?>">
+                                            <button type="submit" class="btn btn-outline-teal btn-sm">Aktifkan</button>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -170,4 +183,74 @@
         </form>
     </div>
 </div>
+
+<!-- Modal Edit Cabang -->
+<div class="modal fade" id="modalEditBranch" tabindex="-1">
+    <div class="modal-dialog">
+        <form id="formEditBranch" method="post" class="modal-content">
+            <?= csrf_field() ?>
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold">Edit Cabang: <span id="eb_code" class="text-teal"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label small fw-semibold">Nama Cabang *</label>
+                        <input type="text" name="name" id="eb_name" class="form-control" required>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Status</label>
+                        <select name="is_active" id="eb_active" class="form-select">
+                            <option value="1">Aktif</option>
+                            <option value="0">Non-aktif</option>
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Kota</label>
+                        <input type="text" name="city" id="eb_city" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Telepon</label>
+                        <input type="text" name="phone" id="eb_phone" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">Email</label>
+                        <input type="email" name="email" id="eb_email" class="form-control">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold">SATUSEHAT Org ID</label>
+                        <input type="text" name="satusehat_org_id" id="eb_org" class="form-control">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Alamat Lengkap</label>
+                        <textarea name="address" id="eb_address" class="form-control" rows="2"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-teal">Perbarui Cabang</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script>
+$(document).on('click', '.js-edit-branch', function () {
+    const b = $(this).data('branch');
+    $('#formEditBranch').attr('action', '<?= base_url('master/cabang/update/') ?>' + b.id);
+    $('#eb_code').text(b.code);
+    $('#eb_name').val(b.name);
+    $('#eb_city').val(b.city || '');
+    $('#eb_phone').val(b.phone || '');
+    $('#eb_email').val(b.email || '');
+    $('#eb_org').val(b.satusehat_org_id || '');
+    $('#eb_address').val(b.address || '');
+    $('#eb_active').val(b.is_active);
+    new bootstrap.Modal(document.getElementById('modalEditBranch')).show();
+});
+</script>
 <?= $this->endSection() ?>

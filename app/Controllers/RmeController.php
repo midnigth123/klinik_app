@@ -10,15 +10,25 @@ class RmeController extends BaseController
     {
         $branchId  = $this->branchId();
         $date      = (string) ($this->request->getGet('date') ?: date('Y-m-d'));
-        $visitType = (string) ($this->request->getGet('type') ?: 'rawat_jalan');
+        $rawType   = (string) $this->request->getGet('type');
+        $visitType = $rawType !== '' ? $rawType : 'rawat_jalan';
         $setting   = $this->setting();
         $isIgd     = (int) ($setting['is_igd_enabled'] ?? 1) === 1;
 
+        if ($rawType === '' && ! can_menu('rme_rj') && can_menu('rme_igd') && $isIgd) {
+            $visitType = 'igd';
+        }
         if ($visitType === 'igd' && ! $isIgd) {
             $visitType = 'rawat_jalan';
         }
         if (! in_array($visitType, ['rawat_jalan', 'igd', 'all'], true)) {
             $visitType = 'rawat_jalan';
+        }
+        if ($visitType === 'igd' && ! can_menu('rme_igd')) {
+            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: peran Anda tidak memiliki hak akses RME IGD.');
+        }
+        if ($visitType === 'rawat_jalan' && ! can_menu('rme_rj')) {
+            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: peran Anda tidak memiliki hak akses RME Rawat Jalan.');
         }
 
         $builder = $this->db->table('visits v')
@@ -63,11 +73,17 @@ class RmeController extends BaseController
             ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
             ->join('doctors d', 'd.id = v.doctor_id')
             ->where('v.id', $visitId)
+            ->where('v.branch_id', $this->branchId())
             ->get()
             ->getRowArray();
 
         if (! $visit) {
             return redirect()->to('/rme')->with('error', 'Data kunjungan tidak ditemukan.');
+        }
+
+        $neededPerm = ($visit['visit_type'] ?? 'rawat_jalan') === 'igd' ? 'rme_igd' : 'rme_rj';
+        if (! can_menu($neededPerm)) {
+            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: peran Anda tidak memiliki hak akses RME untuk jenis layanan ini.');
         }
 
         // Auto transition status from menunggu/dipanggil to diperiksa when clinical staff opens RME
@@ -200,6 +216,15 @@ class RmeController extends BaseController
             ->get()
             ->getResultArray();
 
+        $letters = $this->db->table('clinic_letters cl')
+            ->select('cl.*, d.full_name as doctor_name')
+            ->join('doctors d', 'd.id = cl.doctor_id', 'left')
+            ->where('cl.visit_id', $visitId)
+            ->where('cl.branch_id', $branchId)
+            ->orderBy('cl.id', 'DESC')
+            ->get()
+            ->getResultArray();
+
         return view('rme/workspace', $this->sharedViewData([
             'pageTitle'           => 'RME Pasien — ' . $visit['patient_name'],
             'pageSubtitle'        => $visit['no_registrasi'] . ' • ' . $visit['poly_name'],
@@ -215,6 +240,7 @@ class RmeController extends BaseController
             'services'            => $services,
             'medicines'           => $medicines,
             'labTests'            => $labTests,
+            'letters'             => $letters,
         ]));
     }
 
@@ -270,6 +296,7 @@ class RmeController extends BaseController
             ->select('v.*, pol.specialist_type')
             ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
             ->where('v.id', $visitId)
+            ->where('v.branch_id', $this->branchId())
             ->get()
             ->getRowArray();
 
@@ -434,7 +461,11 @@ class RmeController extends BaseController
 
     public function saveCppt(int $visitId)
     {
-        $visit = $this->db->table('visits')->where('id', $visitId)->get()->getRowArray();
+        $visit = $this->db->table('visits')
+            ->where('id', $visitId)
+            ->where('branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
         }
@@ -532,7 +563,7 @@ class RmeController extends BaseController
             $this->audit->log($status === 'final' ? 'FINALIZE' : 'CREATE', 'rme_cppt', $recordId, 'Buat CPPT (' . $status . ') kunjungan ' . $visit['no_registrasi'], null, $data);
         }
 
-        // Sync procedures from this CPPT to invoice_items
+        // Sync procedures from this CPPT to invoice_items (protected if invoice already settled)
         $billingItems = [];
         foreach ($procedures as $pr) {
             $label = $pr['service_name'] . ($pr['icd9_code'] !== '' ? ' [ICD-9: ' . $pr['icd9_code'] . ']' : '');
@@ -544,7 +575,16 @@ class RmeController extends BaseController
                 'bpjs_covered' => $pr['bpjs_covered'],
             ];
         }
-        (new BillingService())->syncSourceItems($visitId, 'tindakan', 'rme_cppt', $recordId, $billingItems);
+        $billing = new BillingService();
+        if ($billing->isInvoiceSettled($visitId)) {
+            $hasExistingProc = $existing && ! empty(json_decode((string) $existing['procedures_json'], true));
+            if ($billingItems !== [] || $hasExistingProc) {
+                $this->db->transRollback();
+                return $this->jsonError('Tagihan kunjungan ini sudah berstatus LUNAS / KLAIM BPJS. Lakukan Void Pembayaran di Kasir terlebih dahulu jika ada perubahan tindakan.', 403);
+            }
+        } else {
+            $billing->syncSourceItems($visitId, 'tindakan', 'rme_cppt', $recordId, $billingItems);
+        }
 
         $this->db->transComplete();
 
@@ -556,16 +596,29 @@ class RmeController extends BaseController
 
     public function deleteCppt(int $cpptId)
     {
-        $cppt = $this->db->table('rme_cppt')->where('id', $cpptId)->get()->getRowArray();
+        $cppt = $this->db->table('rme_cppt')
+            ->where('id', $cpptId)
+            ->where('branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
         if (! $cppt) {
             return $this->jsonError('CPPT tidak ditemukan.', 404);
         }
         if ($cppt['status'] === 'final') {
             return $this->jsonError('CPPT berstatus FINAL tidak boleh dihapus! Gunakan Addendum untuk revisi.', 403);
         }
+        $billing = new BillingService();
+        if ($billing->isInvoiceSettled((int) $cppt['visit_id'])) {
+            $hasProc = ! empty(json_decode((string) $cppt['procedures_json'], true));
+            if ($hasProc) {
+                return $this->jsonError('Tagihan kunjungan ini sudah LUNAS / KLAIM BPJS. Void pembayaran di Kasir terlebih dahulu untuk menghapus tindakan CPPT.', 403);
+            }
+        }
 
         $this->db->transStart();
-        (new BillingService())->syncSourceItems((int) $cppt['visit_id'], 'tindakan', 'rme_cppt', $cpptId, []);
+        if (! $billing->isInvoiceSettled((int) $cppt['visit_id'])) {
+            $billing->syncSourceItems((int) $cppt['visit_id'], 'tindakan', 'rme_cppt', $cpptId, []);
+        }
         $this->db->table('rme_cppt')->where('id', $cpptId)->delete();
         $this->db->transComplete();
 
@@ -585,7 +638,12 @@ class RmeController extends BaseController
             return $this->jsonError('Alasan revisi dan catatan addendum wajib diisi.');
         }
 
-        $target = $this->db->table($targetTable)->where('id', $targetId)->where('visit_id', $visitId)->get()->getRowArray();
+        $target = $this->db->table($targetTable)
+            ->where('id', $targetId)
+            ->where('visit_id', $visitId)
+            ->where('branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
         if (! $target || $target['status'] !== 'final') {
             return $this->jsonError('Addendum hanya dapat dibuat untuk catatan klinis yang sudah berstatus FINAL.');
         }
@@ -619,6 +677,7 @@ class RmeController extends BaseController
             ->join('patients p', 'p.id = v.patient_id')
             ->join('branches b', 'b.id = v.branch_id')
             ->where('v.id', $visitId)
+            ->where('v.branch_id', $this->branchId())
             ->get()
             ->getRowArray();
 
@@ -758,11 +817,15 @@ class RmeController extends BaseController
             ->select('v.*, b.code as branch_code')
             ->join('branches b', 'b.id = v.branch_id')
             ->where('v.id', $visitId)
+            ->where('v.branch_id', $this->branchId())
             ->get()
             ->getRowArray();
 
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
+        }
+        if ((new BillingService())->isInvoiceSettled($visitId)) {
+            return $this->jsonError('Tagihan kunjungan ini sudah LUNAS / KLAIM BPJS. Lakukan Void Pembayaran di Kasir terlebih dahulu sebelum menambah order laboratorium baru.', 403);
         }
 
         $testIds = (array) $this->request->getPost('lab_test_ids');
@@ -837,7 +900,11 @@ class RmeController extends BaseController
 
     public function finishVisit(int $visitId)
     {
-        $visit = $this->db->table('visits')->where('id', $visitId)->get()->getRowArray();
+        $visit = $this->db->table('visits')
+            ->where('id', $visitId)
+            ->where('branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
         }
@@ -856,7 +923,11 @@ class RmeController extends BaseController
 
     public function attachment(int $visitId, string $fileId)
     {
-        $assessment = $this->db->table('rme_assessments')->where('visit_id', $visitId)->get()->getRowArray();
+        $assessment = $this->db->table('rme_assessments')
+            ->where('visit_id', $visitId)
+            ->where('branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
         if (! $assessment) {
             throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Lampiran tidak ditemukan.');
         }
@@ -887,5 +958,160 @@ class RmeController extends BaseController
             ->setHeader('Content-Type', $mime)
             ->setHeader('Content-Disposition', 'inline; filename="' . $safeName . '"')
             ->setBody((string) file_get_contents($path));
+    }
+
+    public function resume(int $visitId)
+    {
+        $visit = $this->db->table('visits v')
+            ->select('v.*, p.no_rm, p.nik, p.no_bpjs, p.full_name as patient_name, p.birth_date, p.gender, p.has_allergy, p.allergy_notes, pol.name as poly_name, d.full_name as doctor_name')
+            ->join('patients p', 'p.id = v.patient_id')
+            ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
+            ->join('doctors d', 'd.id = v.doctor_id')
+            ->where('v.id', $visitId)
+            ->where('v.branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
+
+        if (! $visit) {
+            return redirect()->to('/rme')->with('error', 'Kunjungan tidak ditemukan.');
+        }
+
+        $assessment = $this->db->table('rme_assessments')->where('visit_id', $visitId)->get()->getRowArray();
+        $cpptList   = $this->db->table('rme_cppt')->where('visit_id', $visitId)->orderBy('id', 'ASC')->get()->getResultArray();
+        $prescriptions = $this->db->table('prescriptions')->where('visit_id', $visitId)->get()->getResultArray();
+        foreach ($prescriptions as &$rx) {
+            $rx['items'] = $this->db->table('prescription_items')->where('prescription_id', $rx['id'])->get()->getResultArray();
+        }
+        unset($rx);
+
+        $labOrders = $this->db->table('lab_orders')->where('visit_id', $visitId)->get()->getResultArray();
+        foreach ($labOrders as &$lo) {
+            $lo['items'] = $this->db->table('lab_order_items')->where('lab_order_id', $lo['id'])->get()->getResultArray();
+        }
+        unset($lo);
+
+        $this->audit->log('PRINT_RESUME', 'visits', $visitId, 'Mencetak Resume Medis kunjungan ' . $visit['no_registrasi']);
+
+        return view('rme/prints/resume', [
+            'clinicSetting' => $this->setting(),
+            'visit'         => $visit,
+            'assessment'    => $assessment,
+            'cpptList'      => $cpptList,
+            'prescriptions' => $prescriptions,
+            'labOrders'     => $labOrders,
+        ]);
+    }
+
+    public function storeLetter(int $visitId)
+    {
+        $branchId = $this->branchId();
+        $visit = $this->db->table('visits v')
+            ->select('v.*, b.code as branch_code')
+            ->join('branches b', 'b.id = v.branch_id')
+            ->where('v.id', $visitId)
+            ->where('v.branch_id', $branchId)
+            ->get()
+            ->getRowArray();
+
+        if (! $visit) {
+            return $this->jsonError('Kunjungan tidak ditemukan.', 404);
+        }
+
+        $type = (string) $this->request->getPost('letter_type');
+        if (! in_array($type, ['sakit', 'sehat', 'rujukan', 'informed_consent'], true)) {
+            return $this->jsonError('Jenis surat medis tidak valid.');
+        }
+
+        $prefixMap = ['sakit' => 'SKT', 'sehat' => 'SHT', 'rujukan' => 'RJK', 'informed_consent' => 'IC'];
+        $prefix = $prefixMap[$type] . '-' . ($visit['branch_code'] ?? 'PUSAT') . '-' . date('Ymd') . '-';
+        $last = $this->db->table('clinic_letters')->like('letter_no', $prefix, 'after')->orderBy('id', 'DESC')->get()->getRowArray();
+        $seq = 1;
+        if ($last) {
+            $parts = explode('-', $last['letter_no']);
+            $seq = ((int) end($parts)) + 1;
+        }
+        $letterNo = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+
+        $dataJson = [];
+        if ($type === 'sakit') {
+            $days = max(1, (int) ($this->request->getPost('rest_days') ?: 1));
+            $start = (string) ($this->request->getPost('start_date') ?: date('Y-m-d'));
+            $end = date('Y-m-d', strtotime($start . ' +' . ($days - 1) . ' days'));
+            $dataJson = ['rest_days' => $days, 'start_date' => $start, 'end_date' => $end];
+        } elseif ($type === 'sehat') {
+            $dataJson = [
+                'bp'            => trim((string) $this->request->getPost('bp')) ?: '-',
+                'weight_height' => trim((string) $this->request->getPost('weight_height')) ?: '-',
+                'color_blind'   => (string) ($this->request->getPost('color_blind') ?: 'Tidak'),
+                'purpose'       => trim((string) $this->request->getPost('purpose')) ?: 'Administrasi',
+            ];
+        } elseif ($type === 'rujukan') {
+            $dataJson = [
+                'referral_to'   => trim((string) $this->request->getPost('referral_to')) ?: '-',
+                'referral_poli' => trim((string) $this->request->getPost('referral_poli')) ?: '-',
+                'diagnosis'     => trim((string) $this->request->getPost('diagnosis')) ?: '-',
+            ];
+        } else {
+            $dataJson = [
+                'action_name'      => trim((string) $this->request->getPost('action_name')) ?: '-',
+                'risk_info'        => trim((string) $this->request->getPost('risk_info')) ?: '-',
+                'consent_decision' => (string) ($this->request->getPost('consent_decision') ?: 'SETUJU DILAKUKAN TINDAKAN'),
+                'signer_name'      => trim((string) $this->request->getPost('signer_name')) ?: '-',
+                'signer_relation'  => trim((string) $this->request->getPost('signer_relation')) ?: 'Pasien Sendiri',
+            ];
+        }
+
+        $now = date('Y-m-d H:i:s');
+        $row = [
+            'branch_id'   => $branchId,
+            'visit_id'    => $visitId,
+            'patient_id'  => (int) $visit['patient_id'],
+            'doctor_id'   => (int) $visit['doctor_id'],
+            'letter_type' => $type,
+            'letter_no'   => $letterNo,
+            'letter_date' => date('Y-m-d'),
+            'data_json'   => json_encode($dataJson, JSON_UNESCAPED_UNICODE),
+            'notes'       => trim((string) $this->request->getPost('notes')) ?: null,
+            'created_by'  => (int) $this->session->get('user_id'),
+            'created_at'  => $now,
+            'updated_at'  => $now,
+        ];
+
+        $this->db->table('clinic_letters')->insert($row);
+        $letterId = (int) $this->db->insertID();
+        $this->audit->log('CREATE', 'clinic_letters', $letterId, 'Membuat surat ' . $type . ' ' . $letterNo, null, $row);
+
+        return $this->jsonSuccess('Surat medis ' . $letterNo . ' berhasil dibuat.', ['id' => $letterId, 'letter_no' => $letterNo]);
+    }
+
+    public function printLetter(int $letterId)
+    {
+        $letter = $this->db->table('clinic_letters cl')
+            ->select('cl.*, p.no_rm, p.nik, p.full_name as patient_name, p.birth_date, p.gender, p.address, d.full_name as doctor_name, d.sip_number')
+            ->join('patients p', 'p.id = cl.patient_id')
+            ->join('doctors d', 'd.id = cl.doctor_id')
+            ->where('cl.id', $letterId)
+            ->where('cl.branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
+
+        if (! $letter) {
+            return redirect()->to('/rme')->with('error', 'Surat medis tidak ditemukan.');
+        }
+
+        $titleMap = [
+            'sakit'            => 'Surat Keterangan Sakit',
+            'sehat'            => 'Surat Keterangan Sehat',
+            'rujukan'          => 'Surat Rujukan Pasien',
+            'informed_consent' => 'Persetujuan Tindakan Medis (Informed Consent)',
+        ];
+
+        $this->audit->log('PRINT_LETTER', 'clinic_letters', $letterId, 'Mencetak surat ' . $letter['letter_no']);
+
+        return view('rme/prints/letter', [
+            'clinicSetting' => $this->setting(),
+            'letter'        => $letter,
+            'letterTitle'   => $titleMap[$letter['letter_type']] ?? 'Surat Medis',
+        ]);
     }
 }

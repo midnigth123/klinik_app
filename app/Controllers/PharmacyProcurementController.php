@@ -35,11 +35,19 @@ class PharmacyProcurementController extends BaseController
             ->get()
             ->getResultArray();
 
+        $suppliers = $this->db->table('suppliers')
+            ->where('branch_id', $branchId)
+            ->where('is_active', 1)
+            ->orderBy('name', 'ASC')
+            ->get()
+            ->getResultArray();
+
         return view('farmasi/po_index', $this->sharedViewData([
             'pageTitle'    => 'Purchase Order (PO) Farmasi',
             'pageSubtitle' => 'Pengadaan obat ke PBF/Supplier hingga proses penerimaan stok',
             'orders'       => $orders,
             'medicines'    => $medicines,
+            'suppliers'    => $suppliers,
             'statusFilter' => $status,
         ]));
     }
@@ -251,6 +259,13 @@ class PharmacyProcurementController extends BaseController
             $nextBatchSeq = ((int) end($parts)) + 1;
         }
 
+        $suppliers = $this->db->table('suppliers')
+            ->where('branch_id', $branchId)
+            ->where('is_active', 1)
+            ->orderBy('name', 'ASC')
+            ->get()
+            ->getResultArray();
+
         return view('farmasi/penerimaan_create', $this->sharedViewData([
             'pageTitle'    => 'Form Penerimaan Obat (Masuk Stok FEFO)',
             'pageSubtitle' => 'Catat nomor batch dan expired date untuk konversi otomatis ke stok aktif',
@@ -258,6 +273,7 @@ class PharmacyProcurementController extends BaseController
             'poItems'      => $poItems,
             'openPos'      => $openPos,
             'medicines'    => $medicines,
+            'suppliers'    => $suppliers,
             'batchPrefix'  => $batchPrefix,
             'nextBatchSeq' => $nextBatchSeq,
         ]));
@@ -455,5 +471,63 @@ class PharmacyProcurementController extends BaseController
         );
 
         return redirect()->to('/farmasi/penerimaan')->with('success', 'Penerimaan ' . $receiptNo . ' berhasil! Seluruh item otomatis menjadi stok aktif berdasarkan Expired Date (FEFO).');
+    }
+
+    public function poPrint(int $poId)
+    {
+        $po = $this->db->table('purchase_orders po')
+            ->select('po.*, uc.full_name as creator_name, ua.full_name as approver_name')
+            ->join('users uc', 'uc.id = po.created_by', 'left')
+            ->join('users ua', 'ua.id = po.approved_by', 'left')
+            ->where('po.id', $poId)
+            ->where('po.branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
+
+        if (! $po) {
+            return redirect()->to('/farmasi/po')->with('error', 'Purchase Order tidak ditemukan.');
+        }
+
+        $items = $this->db->table('purchase_order_items poi')
+            ->select('poi.*, m.code as medicine_code, m.name as medicine_name')
+            ->join('medicines m', 'm.id = poi.medicine_id')
+            ->where('poi.purchase_order_id', $poId)
+            ->get()
+            ->getResultArray();
+
+        return view('farmasi/print_po', [
+            'clinicSetting' => $this->setting(),
+            'po'            => $po,
+            'items'         => $items,
+        ]);
+    }
+
+    public function grnPrint(int $grnId)
+    {
+        $grn = $this->db->table('goods_receipts gr')
+            ->select('gr.*, po.po_number, u.full_name as receiver_name')
+            ->join('purchase_orders po', 'po.id = gr.purchase_order_id', 'left')
+            ->join('users u', 'u.id = gr.received_by', 'left')
+            ->where('gr.id', $grnId)
+            ->where('gr.branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
+
+        if (! $grn) {
+            return redirect()->to('/farmasi/penerimaan')->with('error', 'Bukti penerimaan tidak ditemukan.');
+        }
+
+        $items = $this->db->table('goods_receipt_items gri')
+            ->select('gri.*, m.code as medicine_code, m.name as medicine_name, m.unit')
+            ->join('medicines m', 'm.id = gri.medicine_id')
+            ->where('gri.goods_receipt_id', $grnId)
+            ->get()
+            ->getResultArray();
+
+        return view('farmasi/print_grn', [
+            'clinicSetting' => $this->setting(),
+            'grn'           => $grn,
+            'items'         => $items,
+        ]);
     }
 }

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Tiket Antrian — <?= esc($visit['queue_number']) ?></title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #f8fafc; font-family: 'Segoe UI', Arial, sans-serif; padding: 18px; color: #0f172a; }
+        .ticket-box { width: 320px; margin: 0 auto; background: #fff; border: 1.5px dashed #0f766e; border-radius: 10px; padding: 20px; text-align: center; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        @media print { body { background: #fff; padding: 0; } .ticket-box { border-style: solid; } .no-print { display: none !important; } }
+    </style>
+</head>
+<body>
+<?php if (service('request')->getGet('embed') !== '1'): ?>
+<div class="text-center mb-3 no-print">
+    <button onclick="window.print()" class="btn btn-success btn-sm px-4">Cetak Tiket</button>
+    <button onclick="window.close()" class="btn btn-secondary btn-sm">Tutup</button>
+</div>
+<?php endif; ?>
+
+<div class="ticket-box">
+    <div class="fw-bold text-success small text-uppercase"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></div>
+    <div class="text-muted" style="font-size:11px;"><?= esc($clinicSetting['clinic_address'] ?? '') ?></div>
+    <hr class="my-2">
+    <div class="small text-muted text-uppercase fw-semibold">Nomor Antrian</div>
+    <div class="fw-bold text-success tabular-nums my-1" style="font-size:3rem;line-height:1;"><?= esc($visit['queue_number']) ?></div>
+    <div class="fw-bold small mt-1"><?= esc($visit['poly_name']) ?></div>
+    <div class="small text-muted"><?= esc($visit['doctor_name']) ?></div>
+    <hr class="my-2">
+    <div class="small"><strong><?= esc($visit['patient_name']) ?></strong> (<?= esc($visit['no_rm']) ?>)</div>
+    <div class="text-muted tabular-nums" style="font-size:11px;">
+        No. Reg: <?= esc($visit['no_registrasi']) ?><br>
+        Tgl Kunjungan: <?= format_tgl_indo($visit['visit_date']) ?> &bull; <?= strtoupper(esc($visit['guarantor_type'])) ?>
+    </div>
+    <div class="text-muted mt-2" style="font-size:10px;">Harap menunggu panggilan di ruang tunggu.</div>
+</div>
+</body>
+</html>

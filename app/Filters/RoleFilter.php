@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Libraries\RbacRegistry;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\RequestInterface;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -15,19 +16,45 @@ class RoleFilter implements FilterInterface
             return redirect()->to('/login');
         }
 
-        $userRole = $session->get('role');
+        $userRole = (string) $session->get('role');
         if ($userRole === 'admin') {
-            return; // Administrator has full access
+            return; // Administrator always has full access
         }
 
-        $allowedRoles = is_array($arguments) ? $arguments : [];
-        if ($allowedRoles !== [] && ! in_array($userRole, $allowedRoles, true)) {
+        $args = is_array($arguments) ? $arguments : [];
+        if ($args === []) {
+            return;
+        }
+
+        $permKeys     = [];
+        $allowedRoles = [];
+        foreach ($args as $arg) {
+            $arg = trim((string) $arg);
+            if ($arg === '') {
+                continue;
+            }
+            if (str_starts_with($arg, 'perm.')) {
+                $permKeys[] = substr($arg, 5);
+            } else {
+                $allowedRoles[] = $arg;
+            }
+        }
+
+        $isAuthorized = false;
+        if ($allowedRoles !== [] && in_array($userRole, $allowedRoles, true)) {
+            $isAuthorized = true;
+        }
+        if (! $isAuthorized && $permKeys !== [] && RbacRegistry::hasAnyPermission($userRole, $permKeys)) {
+            $isAuthorized = true;
+        }
+
+        if (! $isAuthorized) {
             if ($request->isAJAX()) {
                 return service('response')
                     ->setStatusCode(403)
-                    ->setJSON(['status' => 'error', 'message' => 'Akses ditolak: peran Anda tidak diizinkan.']);
+                    ->setJSON(['status' => 'error', 'message' => 'Akses ditolak: peran Anda tidak diizinkan untuk menu/aksi ini.']);
             }
-            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: peran Anda tidak memiliki izin untuk membuka menu tersebut.');
+            return redirect()->to('/dashboard')->with('error', 'Akses ditolak: peran Anda tidak memiliki hak akses untuk membuka menu tersebut.');
         }
     }
 

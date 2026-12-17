@@ -63,10 +63,29 @@
                                 </td>
                                 <td><?= $stBadge ?></td>
                                 <td class="text-end">
-                                    <button type="button" class="btn btn-teal btn-sm js-open-lab-modal"
-                                        data-order='<?= esc(json_encode($o), 'attr') ?>'>
-                                        <i class="bi bi-pencil-square me-1"></i>Input Hasil
-                                    </button>
+                                    <div class="btn-group btn-group-sm">
+                                        <?php if ($o['status'] !== 'cancelled'): ?>
+                                            <button type="button" class="btn btn-teal js-open-lab-modal"
+                                                data-order='<?= esc(json_encode($o), 'attr') ?>'>
+                                                <i class="bi bi-pencil-square me-1"></i>Input Hasil
+                                            </button>
+                                        <?php endif; ?>
+                                        <?php if ($o['status'] === 'completed'): ?>
+                                            <button type="button" class="btn btn-light border js-open-lab-print"
+                                                data-url="<?= base_url('laboratorium/print/' . (int) $o['id'] . '?embed=1') ?>"
+                                                data-no="<?= esc($o['order_no']) ?>" title="Cetak Hasil Lab">
+                                                <i class="bi bi-printer"></i>
+                                            </button>
+                                        <?php endif; ?>
+                                        <?php if (in_array($o['status'], ['ordered', 'sampling'], true)): ?>
+                                            <form action="<?= base_url('laboratorium/cancel/' . (int) $o['id']) ?>" method="post" class="d-inline js-confirm-delete" data-message="Batalkan order lab ini dan hapus dari tagihan?">
+                                                <?= csrf_field() ?>
+                                                <button type="submit" class="btn btn-outline-danger btn-sm" title="Batalkan Order">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -119,10 +138,42 @@
         </form>
     </div>
 </div>
+
+<!-- Modal Preview & Cetak Hasil Lab (Same Tab Window) -->
+<div class="modal fade" id="modalLabPrint" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-printer text-teal me-2"></i>Hasil Laboratorium: <span id="labPrintNo" class="text-teal tabular-nums"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-2 bg-light">
+                <iframe id="labPrintFrame" style="width:100%; height:540px; border:0; border-radius:10px; background:#f8fafc;"></iframe>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>
+                <button type="button" class="btn btn-teal" id="btnPrintLabFrame"><i class="bi bi-printer me-1"></i>Cetak Hasil Lab</button>
+            </div>
+        </div>
+    </div>
+</div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
 <script>
+const labPrintModal = new bootstrap.Modal(document.getElementById('modalLabPrint'));
+$(document).on('click', '.js-open-lab-print', function () {
+    $('#labPrintNo').text($(this).data('no') || '');
+    $('#labPrintFrame').attr('src', $(this).data('url'));
+    labPrintModal.show();
+});
+$('#btnPrintLabFrame').on('click', function () {
+    const f = document.getElementById('labPrintFrame');
+    if (f && f.contentWindow) { f.contentWindow.focus(); f.contentWindow.print(); }
+});
+$('#modalLabPrint').on('hidden.bs.modal', function () {
+    $('#labPrintFrame').attr('src', 'about:blank');
+});
 $(document).on('click', '.js-open-lab-modal', function () {
     const o = $(this).data('order');
     $('#formLabResult').attr('action', '<?= base_url('laboratorium/results/') ?>' + o.id);

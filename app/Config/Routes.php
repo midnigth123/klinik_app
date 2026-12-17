@@ -19,10 +19,12 @@ $routes->get('antrian/display-data', 'QueueController::displayData');
 // Authenticated Routes
 $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('dashboard', 'DashboardController::index');
+    $routes->get('profil', 'AuthController::profile');
+    $routes->post('profil/password', 'AuthController::updatePassword');
     $routes->post('switch-branch', 'AuthController::switchBranch', ['filter' => 'role:admin']);
 
-    // Registrasi Kunjungan (Admin, Pendaftaran/Kasir, Perawat)
-    $routes->group('registrasi', ['filter' => 'role:admin,pendaftaran_kasir,perawat'], static function ($routes) {
+    // Registrasi Kunjungan
+    $routes->group('registrasi', ['filter' => 'role:perm.registrasi'], static function ($routes) {
         $routes->get('/', 'RegistrationController::index');
         $routes->get('igd', 'RegistrationController::igd');
         $routes->get('search-patient', 'RegistrationController::searchPatient');
@@ -30,14 +32,15 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('store', 'RegistrationController::store');
     });
 
-    // Antrian Poli (Admin, Pendaftaran/Kasir, Perawat, Dokter)
-    $routes->group('antrian', ['filter' => 'role:admin,pendaftaran_kasir,perawat,dokter'], static function ($routes) {
+    // Antrian Poli & IGD
+    $routes->group('antrian', ['filter' => 'role:perm.antrian_rj,perm.antrian_igd'], static function ($routes) {
         $routes->get('/', 'QueueController::index');
         $routes->post('status/(:num)', 'QueueController::updateStatus/$1');
+        $routes->get('ticket/(:num)', 'QueueController::printTicket/$1');
     });
 
-    // RME Workspace (Admin, Perawat, Dokter)
-    $routes->group('rme', ['filter' => 'role:admin,perawat,dokter'], static function ($routes) {
+    // RME Workspace (RJ & IGD)
+    $routes->group('rme', ['filter' => 'role:perm.rme_rj,perm.rme_igd'], static function ($routes) {
         $routes->get('/', 'RmeController::index');
         $routes->get('visit/(:num)', 'RmeController::visit/$1');
         $routes->get('search-icd10', 'RmeController::searchIcd10');
@@ -50,46 +53,71 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('visit/(:num)/lab-order', 'RmeController::saveLabOrder/$1');
         $routes->post('visit/(:num)/finish', 'RmeController::finishVisit/$1');
         $routes->get('attachment/(:num)/(:segment)', 'RmeController::attachment/$1/$2');
+        $routes->get('visit/(:num)/resume', 'RmeController::resume/$1');
+        $routes->post('visit/(:num)/letter', 'RmeController::storeLetter/$1');
+        $routes->get('letter/(:num)/print', 'RmeController::printLetter/$1');
     });
 
-    // Laboratorium (Admin, Perawat, Dokter)
-    $routes->group('laboratorium', ['filter' => 'role:admin,perawat,dokter'], static function ($routes) {
+    // Laboratorium
+    $routes->group('laboratorium', ['filter' => 'role:perm.laboratorium'], static function ($routes) {
         $routes->get('/', 'LabController::index');
         $routes->post('results/(:num)', 'LabController::saveResults/$1');
+        $routes->post('cancel/(:num)', 'LabController::cancelOrder/$1');
+        $routes->get('print/(:num)', 'LabController::printResult/$1');
     });
 
-    // Farmasi, E-Resep, PO & Penerimaan FEFO (Admin, Apoteker)
-    $routes->group('farmasi', ['filter' => 'role:admin,apoteker'], static function ($routes) {
-        $routes->get('/', 'PharmacyController::index');
-        $routes->post('process/(:num)', 'PharmacyController::updateItemsAndStatus/$1');
-        $routes->get('etiket/(:num)', 'PharmacyController::printLabel/$1');
+    // Farmasi, E-Resep, PO & Penerimaan FEFO (granular per modul)
+    $routes->group('farmasi', static function ($routes) {
+        $routes->get('/', 'PharmacyController::index', ['filter' => 'role:perm.farmasi_resep']);
+        $routes->post('process/(:num)', 'PharmacyController::updateItemsAndStatus/$1', ['filter' => 'role:perm.farmasi_resep']);
+        $routes->get('etiket/(:num)', 'PharmacyController::printLabel/$1', ['filter' => 'role:perm.farmasi_resep']);
 
-        $routes->get('po', 'PharmacyProcurementController::poIndex');
-        $routes->post('po/store', 'PharmacyProcurementController::poStore');
-        $routes->post('po/status/(:num)', 'PharmacyProcurementController::poUpdateStatus/$1');
+        $routes->get('po', 'PharmacyProcurementController::poIndex', ['filter' => 'role:perm.farmasi_po']);
+        $routes->post('po/store', 'PharmacyProcurementController::poStore', ['filter' => 'role:perm.farmasi_po']);
+        $routes->post('po/status/(:num)', 'PharmacyProcurementController::poUpdateStatus/$1', ['filter' => 'role:perm.farmasi_po']);
+        $routes->get('po/print/(:num)', 'PharmacyProcurementController::poPrint/$1', ['filter' => 'role:perm.farmasi_po']);
 
-        $routes->get('penerimaan', 'PharmacyProcurementController::penerimaanIndex');
-        $routes->get('penerimaan/create', 'PharmacyProcurementController::penerimaanCreate');
-        $routes->get('penerimaan/create/(:num)', 'PharmacyProcurementController::penerimaanCreate/$1');
-        $routes->post('penerimaan/store', 'PharmacyProcurementController::penerimaanStore');
+        $routes->get('penerimaan', 'PharmacyProcurementController::penerimaanIndex', ['filter' => 'role:perm.farmasi_penerimaan']);
+        $routes->get('penerimaan/create', 'PharmacyProcurementController::penerimaanCreate', ['filter' => 'role:perm.farmasi_penerimaan']);
+        $routes->get('penerimaan/create/(:num)', 'PharmacyProcurementController::penerimaanCreate/$1', ['filter' => 'role:perm.farmasi_penerimaan']);
+        $routes->post('penerimaan/store', 'PharmacyProcurementController::penerimaanStore', ['filter' => 'role:perm.farmasi_penerimaan']);
+        $routes->get('penerimaan/print/(:num)', 'PharmacyProcurementController::grnPrint/$1', ['filter' => 'role:perm.farmasi_penerimaan']);
+
+        $routes->get('supplier', 'PharmacyInventoryController::suppliers', ['filter' => 'role:perm.farmasi_supplier']);
+        $routes->post('supplier/store', 'PharmacyInventoryController::supplierStore', ['filter' => 'role:perm.farmasi_supplier']);
+        $routes->post('supplier/update/(:num)', 'PharmacyInventoryController::supplierUpdate/$1', ['filter' => 'role:perm.farmasi_supplier']);
+        $routes->get('kartu-stok', 'PharmacyInventoryController::stockCard', ['filter' => 'role:perm.farmasi_kartu_stok']);
+        $routes->get('opname', 'PharmacyInventoryController::opnameIndex', ['filter' => 'role:perm.farmasi_opname']);
+        $routes->post('opname/store', 'PharmacyInventoryController::opnameStore', ['filter' => 'role:perm.farmasi_opname']);
+        $routes->get('opname/template', 'PharmacyInventoryController::opnameTemplate', ['filter' => 'role:perm.farmasi_opname']);
+        $routes->post('opname/import', 'PharmacyInventoryController::opnameImport', ['filter' => 'role:perm.farmasi_opname']);
+        $routes->get('retur', 'PharmacyInventoryController::returnIndex', ['filter' => 'role:perm.farmasi_retur']);
+        $routes->post('retur/store', 'PharmacyInventoryController::returnStore', ['filter' => 'role:perm.farmasi_retur']);
     });
 
-    // Kasir & Pembayaran (Admin, Pendaftaran/Kasir)
-    $routes->group('kasir', ['filter' => 'role:admin,pendaftaran_kasir'], static function ($routes) {
+    // Kasir & Pembayaran
+    $routes->group('kasir', ['filter' => 'role:perm.kasir'], static function ($routes) {
         $routes->get('/', 'CashierController::index');
         $routes->get('detail/(:num)', 'CashierController::detail/$1');
         $routes->post('toggle-bpjs/(:num)/(:num)', 'CashierController::toggleBpjsItem/$1/$2');
+        $routes->post('add-item/(:num)', 'CashierController::addItem/$1');
+        $routes->post('delete-item/(:num)/(:num)', 'CashierController::deleteItem/$1/$2');
         $routes->post('pay/(:num)', 'CashierController::pay/$1');
+        $routes->post('void/(:num)', 'CashierController::voidPayment/$1');
         $routes->get('kwitansi/(:num)', 'CashierController::receipt/$1');
+        $routes->post('shift/open', 'CashierController::openShift');
+        $routes->post('shift/close/(:num)', 'CashierController::closeShift/$1');
+        $routes->get('shift/print/(:num)', 'CashierController::shiftPrint/$1');
     });
 
-    // Master Data Pasien (Accessible to all authenticated clinical & front-office staff)
-    $routes->get('master/pasien', 'MasterController::pasien');
-    $routes->post('master/pasien/store', 'MasterController::pasienStore', ['filter' => 'role:admin,pendaftaran_kasir,perawat']);
-    $routes->post('master/pasien/update/(:num)', 'MasterController::pasienUpdate/$1', ['filter' => 'role:admin,pendaftaran_kasir,perawat']);
+    // Master Data Pasien
+    $routes->get('master/pasien', 'MasterController::pasien', ['filter' => 'role:perm.master_pasien']);
+    $routes->get('master/pasien/card/(:num)', 'MasterController::pasienCard/$1', ['filter' => 'role:perm.master_pasien']);
+    $routes->post('master/pasien/store', 'MasterController::pasienStore', ['filter' => 'role:perm.registrasi']);
+    $routes->post('master/pasien/update/(:num)', 'MasterController::pasienUpdate/$1', ['filter' => 'role:perm.registrasi']);
 
-    // Master & Stok Obat (Admin, Apoteker)
-    $routes->group('master/obat', ['filter' => 'role:admin,apoteker'], static function ($routes) {
+    // Master & Stok Obat
+    $routes->group('master/obat', ['filter' => 'role:perm.farmasi_obat'], static function ($routes) {
         $routes->get('/', 'MasterController::obat');
         $routes->post('store', 'MasterController::obatStore');
         $routes->post('update/(:num)', 'MasterController::obatUpdate/$1');
@@ -98,35 +126,55 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('import', 'MasterController::obatImport');
     });
 
-    // Master Admin Only
-    $routes->group('master', ['filter' => 'role:admin'], static function ($routes) {
-        $routes->get('poli', 'MasterController::poli');
-        $routes->post('poli/store', 'MasterController::poliStore');
-        $routes->post('poli/update/(:num)', 'MasterController::poliUpdate/$1');
+    // Master Klinik & Sistem RBAC
+    $routes->group('master', static function ($routes) {
+        $routes->get('poli', 'MasterController::poli', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('poli/store', 'MasterController::poliStore', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('poli/update/(:num)', 'MasterController::poliUpdate/$1', ['filter' => 'role:perm.master_klinik']);
 
-        $routes->get('dokter', 'MasterController::dokter');
-        $routes->post('dokter/store', 'MasterController::dokterStore');
-        $routes->post('dokter/update/(:num)', 'MasterController::dokterUpdate/$1');
-        $routes->post('dokter/jadwal/store/(:num)', 'MasterController::dokterScheduleStore/$1');
-        $routes->post('dokter/jadwal/delete/(:num)', 'MasterController::dokterScheduleDelete/$1');
+        $routes->get('dokter', 'MasterController::dokter', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('dokter/store', 'MasterController::dokterStore', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('dokter/update/(:num)', 'MasterController::dokterUpdate/$1', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('dokter/jadwal/store/(:num)', 'MasterController::dokterScheduleStore/$1', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('dokter/jadwal/delete/(:num)', 'MasterController::dokterScheduleDelete/$1', ['filter' => 'role:perm.master_klinik']);
 
-        $routes->get('tindakan', 'MasterController::tindakan');
-        $routes->post('tindakan/store', 'MasterController::tindakanStore');
-        $routes->post('tindakan/update/(:num)', 'MasterController::tindakanUpdate/$1');
+        $routes->get('tindakan', 'MasterController::tindakan', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('tindakan/store', 'MasterController::tindakanStore', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('tindakan/update/(:num)', 'MasterController::tindakanUpdate/$1', ['filter' => 'role:perm.master_klinik']);
 
-        $routes->get('lab', 'MasterController::lab');
-        $routes->post('lab/store', 'MasterController::labStore');
-        $routes->post('lab/update/(:num)', 'MasterController::labUpdate/$1');
+        $routes->get('lab', 'MasterController::lab', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('lab/store', 'MasterController::labStore', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('lab/update/(:num)', 'MasterController::labUpdate/$1', ['filter' => 'role:perm.master_klinik']);
 
-        $routes->get('cabang', 'MasterController::cabang');
-        $routes->post('cabang/store', 'MasterController::cabangStore');
-        $routes->post('cabang/settings', 'MasterController::cabangSettingsUpdate');
+        $routes->get('cabang', 'MasterController::cabang', ['filter' => 'role:perm.sistem_cabang']);
+        $routes->post('cabang/store', 'MasterController::cabangStore', ['filter' => 'role:perm.sistem_cabang']);
+        $routes->post('cabang/update/(:num)', 'MasterController::cabangUpdate/$1', ['filter' => 'role:perm.sistem_cabang']);
+        $routes->post('cabang/settings', 'MasterController::cabangSettingsUpdate', ['filter' => 'role:perm.sistem_cabang']);
+        $routes->get('cabang/backup', 'MasterController::backupDatabase', ['filter' => 'role:perm.sistem_cabang']);
 
-        $routes->get('users', 'MasterController::users');
-        $routes->post('users/store', 'MasterController::usersStore');
-        $routes->post('users/update/(:num)', 'MasterController::usersUpdate/$1');
+        $routes->get('users', 'MasterController::users', ['filter' => 'role:perm.sistem_users']);
+        $routes->post('users/store', 'MasterController::usersStore', ['filter' => 'role:perm.sistem_users']);
+        $routes->post('users/update/(:num)', 'MasterController::usersUpdate/$1', ['filter' => 'role:perm.sistem_users']);
+
+        $routes->get('rbac', 'MasterController::rbac', ['filter' => 'role:perm.sistem_rbac']);
+        $routes->post('rbac/save', 'MasterController::rbacSave', ['filter' => 'role:perm.sistem_rbac']);
+        $routes->post('rbac/reset', 'MasterController::rbacReset', ['filter' => 'role:perm.sistem_rbac']);
+
+        $routes->get('icd', 'MasterController::icd', ['filter' => 'role:perm.master_klinik']);
+        $routes->get('icd10/template', 'MasterController::icdTemplate', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('icd10/import', 'MasterController::icdImport', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('icd10/store', 'MasterController::icd10Store', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('icd10/update/(:num)', 'MasterController::icd10Update/$1', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('icd9/store', 'MasterController::icd9Store', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('icd9/update/(:num)', 'MasterController::icd9Update/$1', ['filter' => 'role:perm.master_klinik']);
     });
 
-    // Audit Log Viewer (Admin only)
-    $routes->get('audit-logs', 'AuditLogController::index', ['filter' => 'role:admin']);
+    // Laporan Klinik
+    $routes->group('laporan', ['filter' => 'role:perm.laporan'], static function ($routes) {
+        $routes->get('/', 'ReportController::index');
+        $routes->get('export', 'ReportController::exportExcel');
+    });
+
+    // Audit Log Viewer
+    $routes->get('audit-logs', 'AuditLogController::index', ['filter' => 'role:perm.audit_logs']);
 });

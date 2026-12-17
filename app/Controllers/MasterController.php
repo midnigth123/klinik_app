@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Libraries\RbacRegistry;
+
 class MasterController extends BaseController
 {
     // =========================================================================
@@ -146,6 +148,19 @@ class MasterController extends BaseController
         return redirect()->to('/master/pasien')->with('success', 'Data pasien ' . $data['full_name'] . ' berhasil diperbarui.');
     }
 
+    public function pasienCard(int $id)
+    {
+        $patient = $this->db->table('patients')->where('id', $id)->get()->getRowArray();
+        if (! $patient) {
+            return redirect()->to('/master/pasien')->with('error', 'Data pasien tidak ditemukan.');
+        }
+
+        return view('master/print_pasien_card', [
+            'clinicSetting' => $this->setting(),
+            'patient'       => $patient,
+        ]);
+    }
+
     // =========================================================================
     // 2. POLIKLINIK / SPESIALIS
     // =========================================================================
@@ -191,7 +206,7 @@ class MasterController extends BaseController
 
     public function poliUpdate(int $id)
     {
-        $old = $this->db->table('polyclinics')->where('id', $id)->get()->getRowArray();
+        $old = $this->db->table('polyclinics')->where('id', $id)->where('branch_id', $this->branchId())->get()->getRowArray();
         if (! $old) {
             return redirect()->back()->with('error', 'Poliklinik tidak ditemukan.');
         }
@@ -279,7 +294,7 @@ class MasterController extends BaseController
 
     public function dokterUpdate(int $id)
     {
-        $old = $this->db->table('doctors')->where('id', $id)->get()->getRowArray();
+        $old = $this->db->table('doctors')->where('id', $id)->where('branch_id', $this->branchId())->get()->getRowArray();
         if (! $old) {
             return redirect()->back()->with('error', 'Dokter tidak ditemukan.');
         }
@@ -308,6 +323,10 @@ class MasterController extends BaseController
 
     public function dokterScheduleStore(int $doctorId)
     {
+        $doc = $this->db->table('doctors')->where('id', $doctorId)->where('branch_id', $this->branchId())->get()->getRowArray();
+        if (! $doc) {
+            return redirect()->back()->with('error', 'Dokter tidak ditemukan pada cabang aktif.');
+        }
         $now = date('Y-m-d H:i:s');
         $data = [
             'doctor_id'   => $doctorId,
@@ -328,7 +347,13 @@ class MasterController extends BaseController
 
     public function dokterScheduleDelete(int $scheduleId)
     {
-        $old = $this->db->table('doctor_schedules')->where('id', $scheduleId)->get()->getRowArray();
+        $old = $this->db->table('doctor_schedules ds')
+            ->select('ds.*')
+            ->join('doctors d', 'd.id = ds.doctor_id')
+            ->where('ds.id', $scheduleId)
+            ->where('d.branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
         if ($old) {
             $this->db->table('doctor_schedules')->where('id', $scheduleId)->delete();
             $this->audit->log('DELETE', 'doctor_schedules', $scheduleId, 'Menghapus jadwal dokter', $old, null);
@@ -385,7 +410,7 @@ class MasterController extends BaseController
 
     public function tindakanUpdate(int $id)
     {
-        $old = $this->db->table('services')->where('id', $id)->get()->getRowArray();
+        $old = $this->db->table('services')->where('id', $id)->where('branch_id', $this->branchId())->get()->getRowArray();
         if (! $old) {
             return redirect()->back()->with('error', 'Tindakan tidak ditemukan.');
         }
@@ -453,7 +478,7 @@ class MasterController extends BaseController
 
     public function labUpdate(int $id)
     {
-        $old = $this->db->table('lab_tests')->where('id', $id)->get()->getRowArray();
+        $old = $this->db->table('lab_tests')->where('id', $id)->where('branch_id', $this->branchId())->get()->getRowArray();
         if (! $old) {
             return redirect()->back()->with('error', 'Data lab tidak ditemukan.');
         }
@@ -546,7 +571,7 @@ class MasterController extends BaseController
 
     public function obatUpdate(int $id)
     {
-        $old = $this->db->table('medicines')->where('id', $id)->get()->getRowArray();
+        $old = $this->db->table('medicines')->where('id', $id)->where('branch_id', $this->branchId())->get()->getRowArray();
         if (! $old) {
             return redirect()->back()->with('error', 'Obat tidak ditemukan.');
         }
@@ -947,7 +972,7 @@ class MasterController extends BaseController
             'updated_at'          => $now,
         ]);
 
-        // Seed default Poli Umum for the new branch so it is immediately usable
+        // Seed default Poli Umum & Administrasi service for the new branch so it is immediately usable
         $this->db->table('polyclinics')->insert([
             'branch_id'        => $newBranchId,
             'code'             => 'UMUM',
@@ -959,11 +984,56 @@ class MasterController extends BaseController
             'created_at'       => $now,
             'updated_at'       => $now,
         ]);
+        $this->db->table('services')->insert([
+            'branch_id'     => $newBranchId,
+            'code'          => 'SRV-ADM',
+            'name'          => 'Administrasi & Rekam Medis',
+            'category'      => 'administrasi',
+            'polyclinic_id' => null,
+            'icd9cm_code'   => '89.03',
+            'price'         => 15000,
+            'bpjs_covered'  => 1,
+            'is_active'     => 1,
+            'created_at'    => $now,
+            'updated_at'    => $now,
+        ]);
         $this->db->transComplete();
 
         $this->audit->log('CREATE', 'branches', $newBranchId, 'Menambah cabang baru: ' . $code . ' - ' . $name, null, $branchData);
 
         return redirect()->to('/master/cabang')->with('success', 'Cabang baru ' . $code . ' berhasil ditambahkan.');
+    }
+
+    public function cabangUpdate(int $id)
+    {
+        $old = $this->db->table('branches')->where('id', $id)->get()->getRowArray();
+        if (! $old) {
+            return redirect()->back()->with('error', 'Cabang tidak ditemukan.');
+        }
+
+        $isActive = (int) $this->request->getPost('is_active') === 1 ? 1 : 0;
+        if ((int) $old['is_main'] === 1 && $isActive === 0) {
+            return redirect()->back()->with('error', 'Cabang utama tidak boleh dinonaktifkan.');
+        }
+        if ($id === $this->branchId() && $isActive === 0) {
+            return redirect()->back()->with('error', 'Cabang yang sedang aktif digunakan tidak boleh dinonaktifkan.');
+        }
+
+        $data = [
+            'name'             => trim((string) $this->request->getPost('name')),
+            'address'          => trim((string) $this->request->getPost('address')) ?: null,
+            'city'             => trim((string) $this->request->getPost('city')) ?: null,
+            'phone'            => trim((string) $this->request->getPost('phone')) ?: null,
+            'email'            => trim((string) $this->request->getPost('email')) ?: null,
+            'satusehat_org_id' => trim((string) $this->request->getPost('satusehat_org_id')) ?: null,
+            'is_active'        => $isActive,
+            'updated_at'       => date('Y-m-d H:i:s'),
+        ];
+
+        $this->db->table('branches')->where('id', $id)->update($data);
+        $this->audit->log('UPDATE', 'branches', $id, 'Mengubah cabang: ' . $old['code'], $old, $data);
+
+        return redirect()->to('/master/cabang')->with('success', 'Data cabang ' . $old['code'] . ' berhasil diperbarui.');
     }
 
     public function cabangSettingsUpdate()
@@ -1083,5 +1153,509 @@ class MasterController extends BaseController
         $this->audit->log('UPDATE', 'users', $id, 'Memperbarui user: ' . $old['username'], $old, $data);
 
         return redirect()->to('/master/users')->with('success', 'Data user berhasil diperbarui.');
+    }
+
+    // =========================================================================
+    // 9. MASTER ICD-10 & ICD-9-CM
+    // =========================================================================
+    public function icd()
+    {
+        $icd10List = $this->db->table('icd10_codes')->orderBy('code', 'ASC')->get()->getResultArray();
+        $icd9List  = $this->db->table('icd9cm_codes')->orderBy('code', 'ASC')->get()->getResultArray();
+
+        return view('master/icd', $this->sharedViewData([
+            'pageTitle'    => 'Master Kode ICD-10 & ICD-9-CM',
+            'pageSubtitle' => 'Katalog diagnosa (ICD-10) dan prosedur/tindakan medis (ICD-9-CM)',
+            'icd10List'    => $icd10List,
+            'icd9List'     => $icd9List,
+        ]));
+    }
+
+    public function icd10Store()
+    {
+        $code = strtoupper(trim((string) $this->request->getPost('code')));
+        $nameId = trim((string) $this->request->getPost('name_id'));
+        if ($code === '' || $nameId === '') {
+            return redirect()->back()->with('error', 'Kode dan Nama Diagnosa ICD-10 wajib diisi.');
+        }
+
+        $data = [
+            'code'      => $code,
+            'name_id'   => $nameId,
+            'name_en'   => trim((string) $this->request->getPost('name_en')) ?: $nameId,
+            'category'  => trim((string) $this->request->getPost('category')) ?: null,
+            'is_active' => 1,
+        ];
+        $this->db->table('icd10_codes')->insert($data);
+        $this->audit->log('CREATE', 'icd10_codes', $this->db->insertID(), 'Menambah ICD-10: ' . $code, null, $data);
+
+        return redirect()->to('/master/icd')->with('success', 'Kode ICD-10 ' . $code . ' ditambahkan.');
+    }
+
+    public function icd10Update(int $id)
+    {
+        $old = $this->db->table('icd10_codes')->where('id', $id)->get()->getRowArray();
+        if (! $old) {
+            return redirect()->back()->with('error', 'Data ICD-10 tidak ditemukan.');
+        }
+        $data = [
+            'code'      => strtoupper(trim((string) $this->request->getPost('code'))),
+            'name_id'   => trim((string) $this->request->getPost('name_id')),
+            'name_en'   => trim((string) $this->request->getPost('name_en')) ?: null,
+            'category'  => trim((string) $this->request->getPost('category')) ?: null,
+            'is_active' => (int) $this->request->getPost('is_active') === 1 ? 1 : 0,
+        ];
+        $this->db->table('icd10_codes')->where('id', $id)->update($data);
+        $this->audit->log('UPDATE', 'icd10_codes', $id, 'Mengubah ICD-10: ' . $data['code'], $old, $data);
+
+        return redirect()->to('/master/icd')->with('success', 'Kode ICD-10 diperbarui.');
+    }
+
+    public function icd9Store()
+    {
+        $code = strtoupper(trim((string) $this->request->getPost('code')));
+        $nameId = trim((string) $this->request->getPost('name_id'));
+        if ($code === '' || $nameId === '') {
+            return redirect()->back()->with('error', 'Kode dan Nama Prosedur ICD-9-CM wajib diisi.');
+        }
+        $data = [
+            'code'      => $code,
+            'name_id'   => $nameId,
+            'name_en'   => trim((string) $this->request->getPost('name_en')) ?: $nameId,
+            'is_active' => 1,
+        ];
+        $this->db->table('icd9cm_codes')->insert($data);
+        $this->audit->log('CREATE', 'icd9cm_codes', $this->db->insertID(), 'Menambah ICD-9-CM: ' . $code, null, $data);
+
+        return redirect()->to('/master/icd')->with('success', 'Kode ICD-9-CM ' . $code . ' ditambahkan.');
+    }
+
+    public function icd9Update(int $id)
+    {
+        $old = $this->db->table('icd9cm_codes')->where('id', $id)->get()->getRowArray();
+        if (! $old) {
+            return redirect()->back()->with('error', 'Data ICD-9-CM tidak ditemukan.');
+        }
+        $data = [
+            'code'      => strtoupper(trim((string) $this->request->getPost('code'))),
+            'name_id'   => trim((string) $this->request->getPost('name_id')),
+            'name_en'   => trim((string) $this->request->getPost('name_en')) ?: null,
+            'is_active' => (int) $this->request->getPost('is_active') === 1 ? 1 : 0,
+        ];
+        $this->db->table('icd9cm_codes')->where('id', $id)->update($data);
+        $this->audit->log('UPDATE', 'icd9cm_codes', $id, 'Mengubah ICD-9-CM: ' . $data['code'], $old, $data);
+
+        return redirect()->to('/master/icd')->with('success', 'Kode ICD-9-CM diperbarui.');
+    }
+
+    public function icdTemplate()
+    {
+        $format = strtolower((string) ($this->request->getGet('format') ?? 'xlsx'));
+        $headers = ['kode*', 'nama_id*', 'nama_en', 'kategori'];
+        $sampleRows = [
+            ['EX-J06.9', 'Infeksi Saluran Pernapasan Akut (Contoh)', 'Acute upper respiratory infection, unspecified', 'Respirasi'],
+            ['EX-A09', 'Diare dan Gastroenteritis (Contoh)', 'Infectious gastroenteritis and colitis, unspecified', 'Infeksi'],
+        ];
+
+        if ($format === 'csv') {
+            $fh = fopen('php://temp', 'r+');
+            fwrite($fh, "\xEF\xBB\xBF");
+            fputcsv($fh, $headers);
+            foreach ($sampleRows as $row) {
+                fputcsv($fh, $row);
+            }
+            rewind($fh);
+            $csvContent = stream_get_contents($fh);
+            fclose($fh);
+
+            return $this->response
+                ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
+                ->setHeader('Content-Disposition', 'attachment; filename="template_master_icd10.csv"')
+                ->setBody($csvContent);
+        }
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Template_ICD10');
+
+        foreach ($headers as $colIdx => $hText) {
+            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+            $sheet->setCellValue($colLetter . '1', $hText);
+            $sheet->getColumnDimension($colLetter)->setAutoSize(true);
+        }
+
+        $sheet->getStyle('A1:D1')->applyFromArray([
+            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 11],
+            'fill'      => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '0F766E']],
+            'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(26);
+        $sheet->freezePane('A2');
+
+        $rowNum = 2;
+        foreach ($sampleRows as $sRow) {
+            foreach ($sRow as $colIdx => $val) {
+                $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($colIdx + 1);
+                $sheet->setCellValueExplicit($colLetter . $rowNum, (string) $val, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            }
+            $rowNum++;
+        }
+
+        $guide = $spreadsheet->createSheet();
+        $guide->setTitle('Panduan_Mapping');
+        foreach (['Nama Kolom Template', 'Wajib / Opsional', 'Contoh Nilai', 'Keterangan Mapping'] as $i => $gh) {
+            $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($i + 1);
+            $guide->setCellValue($col . '1', $gh);
+            $guide->getColumnDimension($col)->setAutoSize(true);
+        }
+        $guide->getStyle('A1:D1')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => '0F766E']],
+        ]);
+        $guideRows = [
+            ['kode*', 'Wajib', 'J06.9', 'Kode ICD-10 (maks 15 karakter, otomatis HURUF BESAR).'],
+            ['nama_id*', 'Wajib', 'ISPA Akut Tidak Spesifik', 'Nama diagnosa Bahasa Indonesia.'],
+            ['nama_en', 'Opsional', 'Acute upper respiratory infection', 'Nama diagnosa Bahasa Inggris (default sama dengan nama_id).'],
+            ['kategori', 'Opsional', 'Respirasi', 'Kelompok / bab diagnosa (mis. Infeksi, Respirasi, Gigi, dll).'],
+        ];
+        $gRowNum = 2;
+        foreach ($guideRows as $gr) {
+            foreach ($gr as $ci => $gv) {
+                $col = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($ci + 1);
+                $guide->setCellValue($col . $gRowNum, $gv);
+            }
+            $gRowNum++;
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+        ob_start();
+        $writer->save('php://output');
+        $xlsxBinary = ob_get_clean();
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="template_master_icd10.xlsx"')
+            ->setBody($xlsxBinary);
+    }
+
+    public function icdImport()
+    {
+        $file = $this->request->getFile('import_file');
+        if (! $file || ! $file->isValid()) {
+            return redirect()->back()->with('error', 'File Excel/CSV tidak valid atau gagal diunggah.');
+        }
+
+        $ext = strtolower((string) $file->getClientExtension());
+        if (! in_array($ext, ['xlsx', 'xls', 'csv'], true)) {
+            return redirect()->back()->with('error', 'Format file harus .xlsx, .xls, atau .csv.');
+        }
+
+        $duplicateMode = (string) ($this->request->getPost('duplicate_mode') ?: 'upsert');
+        $skipExamples  = (int) $this->request->getPost('skip_examples') === 1;
+
+        try {
+            $spreadsheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($file->getTempName());
+            $rows        = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
+        } catch (\Throwable $e) {
+            return redirect()->back()->with('error', 'Gagal membaca file Excel/CSV: ' . $e->getMessage());
+        }
+
+        if (count($rows) < 2) {
+            return redirect()->back()->with('error', 'File kosong atau hanya berisi baris header.');
+        }
+
+        $aliasMap = [
+            'kode'     => 'code', 'kode_icd' => 'code', 'icd' => 'code', 'code' => 'code',
+            'nama_id'  => 'name_id', 'nama' => 'name_id', 'diagnosa' => 'name_id', 'name_id' => 'name_id',
+            'nama_en'  => 'name_en', 'name_en' => 'name_en',
+            'kategori' => 'category', 'category' => 'category',
+        ];
+
+        $colIndex = [];
+        foreach ($rows[0] as $idx => $hName) {
+            $norm = strtolower(trim(str_replace(['*', ' '], ['', '_'], (string) $hName)));
+            if (isset($aliasMap[$norm])) {
+                $colIndex[$aliasMap[$norm]] = $idx;
+            }
+        }
+
+        if (! isset($colIndex['code'], $colIndex['name_id'])) {
+            return redirect()->back()->with('error', 'Kolom wajib kode dan nama_id tidak ditemukan pada header.');
+        }
+
+        $inserted = 0;
+        $updated  = 0;
+        $skipped  = 0;
+
+        $this->db->transStart();
+        for ($i = 1; $i < count($rows); $i++) {
+            $r = $rows[$i];
+            $code = strtoupper(substr(trim((string) ($r[$colIndex['code']] ?? '')), 0, 15));
+            $nameId = trim((string) ($r[$colIndex['name_id']] ?? ''));
+
+            if ($code === '' && $nameId === '') {
+                continue;
+            }
+            if ($skipExamples && in_array($code, ['EX-J06.9', 'EX-A09'], true)) {
+                $skipped++;
+                continue;
+            }
+            if ($code === '' || $nameId === '') {
+                $skipped++;
+                continue;
+            }
+
+            $nameEn = isset($colIndex['name_en']) ? trim((string) ($r[$colIndex['name_en']] ?? '')) : '';
+            $category = isset($colIndex['category']) ? trim((string) ($r[$colIndex['category']] ?? '')) : '';
+
+            $payload = [
+                'code'      => $code,
+                'name_id'   => substr($nameId, 0, 255),
+                'name_en'   => substr($nameEn !== '' ? $nameEn : $nameId, 0, 255),
+                'category'  => $category !== '' ? substr($category, 0, 100) : null,
+                'is_active' => 1,
+            ];
+
+            $existing = $this->db->table('icd10_codes')->where('code', $code)->get()->getRowArray();
+            if ($existing) {
+                if ($duplicateMode === 'skip') {
+                    $skipped++;
+                    continue;
+                }
+                $this->db->table('icd10_codes')->where('id', $existing['id'])->update($payload);
+                $updated++;
+            } else {
+                $this->db->table('icd10_codes')->insert($payload);
+                $inserted++;
+            }
+        }
+        $this->db->transComplete();
+
+        if (! $this->db->transStatus()) {
+            return redirect()->back()->with('error', 'Import ICD-10 gagal disimpan karena kesalahan database.');
+        }
+
+        $this->audit->log('IMPORT', 'icd10_codes', 0, "Import Master ICD-10: {$inserted} baru, {$updated} diperbarui, {$skipped} dilewati");
+
+        return redirect()->to('/master/icd')->with('success', "Import ICD-10 selesai: {$inserted} baru, {$updated} diperbarui, {$skipped} dilewati.");
+    }
+
+    public function backupDatabase()
+    {
+        @set_time_limit(120);
+        $dbName = (string) $this->db->database;
+        $tablesResult = $this->db->query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")->getResultArray();
+        $tables = [];
+        foreach ($tablesResult as $row) {
+            $values = array_values($row);
+            if (! empty($values[0])) {
+                $tables[] = (string) $values[0];
+            }
+        }
+
+        $lines = [];
+        $lines[] = '-- ============================================================';
+        $lines[] = '-- Backup Database Klinik RME: ' . $dbName;
+        $lines[] = '-- Waktu Backup: ' . date('Y-m-d H:i:s');
+        $lines[] = '-- Oleh User: ' . (string) (session()->get('full_name') ?: session()->get('username') ?: 'Admin');
+        $lines[] = '-- ============================================================';
+        $lines[] = '';
+        $lines[] = 'SET NAMES utf8mb4;';
+        $lines[] = 'SET FOREIGN_KEY_CHECKS = 0;';
+        $lines[] = '';
+
+        foreach ($tables as $table) {
+            $escTable = str_replace('`', '``', $table);
+            $createRow = $this->db->query("SHOW CREATE TABLE `{$escTable}`")->getRowArray();
+            $createSql = '';
+            if ($createRow) {
+                $vals = array_values($createRow);
+                $createSql = (string) ($vals[1] ?? '');
+            }
+
+            $lines[] = "-- Struktur tabel `{$table}`";
+            $lines[] = "DROP TABLE IF EXISTS `{$escTable}`;";
+            if ($createSql !== '') {
+                $lines[] = $createSql . ';';
+            }
+            $lines[] = '';
+
+            $rows = $this->db->table($table)->get()->getResultArray();
+            if (! empty($rows)) {
+                $cols = array_map(static fn($c) => '`' . str_replace('`', '``', (string) $c) . '`', array_keys($rows[0]));
+                $colList = implode(', ', $cols);
+                $chunks = array_chunk($rows, 100);
+                foreach ($chunks as $chunk) {
+                    $valueTuples = [];
+                    foreach ($chunk as $row) {
+                        $escapedVals = [];
+                        foreach ($row as $val) {
+                            if ($val === null) {
+                                $escapedVals[] = 'NULL';
+                            } elseif (is_int($val) || is_float($val)) {
+                                $escapedVals[] = (string) $val;
+                            } else {
+                                $escapedVals[] = $this->db->escape((string) $val);
+                            }
+                        }
+                        $valueTuples[] = '(' . implode(', ', $escapedVals) . ')';
+                    }
+                    $lines[] = "INSERT INTO `{$escTable}` ({$colList}) VALUES\n" . implode(",\n", $valueTuples) . ';';
+                }
+                $lines[] = '';
+            }
+        }
+
+        $lines[] = 'SET FOREIGN_KEY_CHECKS = 1;';
+        $sqlDump = implode("\n", $lines) . "\n";
+
+        $this->audit->log('EXPORT', 'database', 0, 'Mengunduh backup SQL database ' . $dbName . ' (' . count($tables) . ' tabel)');
+
+        $filename = 'backup_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $dbName) . '_' . date('Ymd_His') . '.sql';
+        return $this->response
+            ->setHeader('Content-Type', 'application/sql; charset=UTF-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setBody($sqlDump);
+    }
+
+    // =========================================================================
+    // 10. ROLE AKSES (MATRIKS HAK AKSES RBAC)
+    // =========================================================================
+    public function rbac()
+    {
+        $roles      = RbacRegistry::roles();
+        $menuGroups = RbacRegistry::menuGroups();
+        $matrix     = RbacRegistry::getMatrix();
+
+        $activeRole = (string) ($this->request->getGet('role') ?: 'dokter');
+        if (! isset($roles[$activeRole])) {
+            $activeRole = 'dokter';
+        }
+        $activeTab = (string) ($this->request->getGet('tab') ?: 'per_role');
+        if (! in_array($activeTab, ['per_role', 'matrix'], true)) {
+            $activeTab = 'per_role';
+        }
+
+        $countRows = $this->db->table('users')
+            ->select('role, COUNT(*) as total_users, SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_users')
+            ->groupBy('role')
+            ->get()
+            ->getResultArray();
+        $userCounts = [];
+        foreach ($countRows as $cr) {
+            $userCounts[(string) $cr['role']] = [
+                'total'  => (int) $cr['total_users'],
+                'active' => (int) $cr['active_users'],
+            ];
+        }
+
+        return view('master/rbac', $this->sharedViewData([
+            'pageTitle'    => 'Pengaturan Role Akses (RBAC)',
+            'pageSubtitle' => 'Atur menu dan modul yang boleh dibuka oleh setiap role petugas klinik',
+            'roles'        => $roles,
+            'menuGroups'   => $menuGroups,
+            'matrix'       => $matrix,
+            'activeRole'   => $activeRole,
+            'activeTab'    => $activeTab,
+            'userCounts'   => $userCounts,
+            'totalMenus'   => count(RbacRegistry::allMenuKeys()),
+        ]));
+    }
+
+    public function rbacSave()
+    {
+        $mode  = (string) ($this->request->getPost('save_mode') ?: 'single');
+        $roles = RbacRegistry::roles();
+        $oldMatrix = RbacRegistry::getMatrix();
+
+        if ($mode === 'matrix') {
+            $submitted = $this->request->getPost('matrix');
+            if (! is_array($submitted)) {
+                $submitted = [];
+            }
+
+            $changedRoles = [];
+            foreach ($roles as $roleCode => $meta) {
+                if (! empty($meta['is_locked'])) {
+                    continue;
+                }
+                $enabled = $submitted[$roleCode] ?? [];
+                if (! is_array($enabled)) {
+                    $enabled = [];
+                }
+                $enabled = array_values(array_map('strval', $enabled));
+                RbacRegistry::saveRolePermissions($roleCode, $enabled);
+
+                $oldEnabled = array_keys(array_filter($oldMatrix[$roleCode] ?? []));
+                sort($oldEnabled);
+                $newSorted = $enabled;
+                sort($newSorted);
+                if ($oldEnabled !== $newSorted) {
+                    $changedRoles[] = $meta['label'];
+                }
+            }
+
+            $this->audit->log(
+                'UPDATE',
+                'role_permissions',
+                0,
+                'Memperbarui matriks Role Akses RBAC' . ($changedRoles !== [] ? ' (' . implode(', ', $changedRoles) . ')' : ''),
+                $oldMatrix,
+                RbacRegistry::getMatrix()
+            );
+
+            return redirect()->to('/master/rbac?tab=matrix')->with('success', 'Matriks Role Akses seluruh role berhasil disimpan.');
+        }
+
+        $roleCode = (string) $this->request->getPost('role_code');
+        if (! isset($roles[$roleCode]) || ! empty($roles[$roleCode]['is_locked'])) {
+            return redirect()->to('/master/rbac')->with('error', 'Role tidak valid atau terkunci sebagai akses penuh.');
+        }
+
+        $permissions = $this->request->getPost('permissions');
+        if (! is_array($permissions)) {
+            $permissions = [];
+        }
+        $permissions = array_values(array_map('strval', $permissions));
+
+        $oldEnabled = array_keys(array_filter($oldMatrix[$roleCode] ?? []));
+        RbacRegistry::saveRolePermissions($roleCode, $permissions);
+        $newMatrix  = RbacRegistry::getMatrix();
+        $newEnabled = array_keys(array_filter($newMatrix[$roleCode] ?? []));
+
+        $added   = array_values(array_diff($newEnabled, $oldEnabled));
+        $removed = array_values(array_diff($oldEnabled, $newEnabled));
+        $desc    = 'Memperbarui hak akses role ' . $roles[$roleCode]['label']
+            . ' (' . count($newEnabled) . ' menu aktif'
+            . ($added !== [] ? ', +[' . implode(', ', $added) . ']' : '')
+            . ($removed !== [] ? ', -[' . implode(', ', $removed) . ']' : '') . ')';
+
+        $this->audit->log('UPDATE', 'role_permissions', 0, $desc, $oldMatrix[$roleCode] ?? [], $newMatrix[$roleCode] ?? []);
+
+        return redirect()->to('/master/rbac?role=' . urlencode($roleCode))
+            ->with('success', 'Hak akses untuk role ' . $roles[$roleCode]['label'] . ' berhasil disimpan (' . count($newEnabled) . ' menu aktif).');
+    }
+
+    public function rbacReset()
+    {
+        $roleCode = (string) ($this->request->getPost('role_code') ?: 'all');
+        $roles    = RbacRegistry::roles();
+
+        if ($roleCode === 'all') {
+            RbacRegistry::resetAllDefaults();
+            $this->audit->log('UPDATE', 'role_permissions', 0, 'Mereset seluruh Role Akses ke konfigurasi standar klinik');
+            return redirect()->to('/master/rbac')->with('success', 'Seluruh role berhasil direset ke hak akses standar.');
+        }
+
+        if (! isset($roles[$roleCode]) || ! empty($roles[$roleCode]['is_locked'])) {
+            return redirect()->to('/master/rbac')->with('error', 'Role tidak valid.');
+        }
+
+        RbacRegistry::resetRoleToDefault($roleCode);
+        $this->audit->log('UPDATE', 'role_permissions', 0, 'Mereset hak akses role ' . $roles[$roleCode]['label'] . ' ke default');
+
+        return redirect()->to('/master/rbac?role=' . urlencode($roleCode))
+            ->with('success', 'Hak akses role ' . $roles[$roleCode]['label'] . ' dikembalikan ke pengaturan default.');
     }
 }

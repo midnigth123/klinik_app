@@ -11,7 +11,7 @@ foreach ($invoices as $invRow) {
 }
 ?>
 <div class="kl-card mb-3">
-    <div class="kl-card-body py-2">
+    <div class="kl-card-body py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div class="d-flex flex-wrap gap-2 align-items-center">
             <span class="small fw-semibold text-muted me-1">Filter Tagihan:</span>
             <div class="kl-filter-pills" data-target-table="#tableKasir">
@@ -28,6 +28,23 @@ foreach ($invoices as $invRow) {
                     Klaim BPJS <span class="kl-filter-count"><?= $invCounts['klaim_bpjs'] ?></span>
                 </button>
             </div>
+        </div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <?php if (! empty($activeShift)): ?>
+                <span class="badge badge-emerald py-2 px-2 tabular-nums">
+                    <i class="bi bi-clock me-1"></i>Shift Aktif: <?= esc($activeShift['cashier_name']) ?> &bull; Tunai: <?= format_rupiah($shiftCashTotal ?? 0) ?>
+                </span>
+                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalCloseShift">
+                    <i class="bi bi-door-closed me-1"></i>Tutup Shift
+                </button>
+            <?php else: ?>
+                <button type="button" class="btn btn-outline-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalOpenShift">
+                    <i class="bi bi-door-open me-1"></i>Buka Shift Kasir
+                </button>
+            <?php endif; ?>
+            <button type="button" class="btn btn-light btn-sm border" data-bs-toggle="modal" data-bs-target="#modalShiftHistory">
+                <i class="bi bi-journal-check me-1"></i>Riwayat Shift
+            </button>
         </div>
     </div>
 </div>
@@ -149,6 +166,112 @@ foreach ($invoices as $invRow) {
         </div>
     </div>
 </div>
+
+<!-- Modal Buka Shift Kasir -->
+<div class="modal fade" id="modalOpenShift" tabindex="-1">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <form action="<?= base_url('kasir/shift/open') ?>" method="post" class="modal-content">
+            <?= csrf_field() ?>
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-door-open text-teal me-2"></i>Buka Shift Kasir</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Modal Awal Laci Kas (Rp)</label>
+                    <input type="number" name="opening_cash" class="form-control tabular-nums" value="200000" min="0" required>
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold">Catatan</label>
+                    <input type="text" name="notes" class="form-control form-control-sm" placeholder="Shift Pagi / Sore">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="submit" class="btn btn-teal w-100">Mulai Shift</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Tutup Shift Kasir -->
+<?php if (! empty($activeShift)): ?>
+<?php $expectedCash = (float) $activeShift['opening_cash'] + (float) ($shiftCashTotal ?? 0); ?>
+<div class="modal fade" id="modalCloseShift" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <form action="<?= base_url('kasir/shift/close/' . (int) $activeShift['id']) ?>" method="post" class="modal-content">
+            <?= csrf_field() ?>
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-door-closed text-rose me-2"></i>Tutup Shift Kasir</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="p-3 rounded border bg-light small mb-3">
+                    <div class="d-flex justify-content-between mb-1"><span>Mulai Shift:</span><strong class="tabular-nums"><?= format_tgl_indo($activeShift['opened_at'], true) ?></strong></div>
+                    <div class="d-flex justify-content-between mb-1"><span>Modal Awal:</span><strong class="tabular-nums"><?= format_rupiah($activeShift['opening_cash']) ?></strong></div>
+                    <div class="d-flex justify-content-between mb-1"><span>Penerimaan Tunai Shift:</span><strong class="tabular-nums text-teal"><?= format_rupiah($shiftCashTotal ?? 0) ?></strong></div>
+                    <div class="d-flex justify-content-between mb-1"><span>Total Semua Metode:</span><strong class="tabular-nums"><?= format_rupiah($shiftAllTotal ?? 0) ?></strong></div>
+                    <hr class="my-2">
+                    <div class="d-flex justify-content-between fw-bold"><span>Ekspektasi Tunai di Laci:</span><span class="text-teal tabular-nums"><?= format_rupiah($expectedCash) ?></span></div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small fw-semibold">Jumlah Uang Tunai Aktual di Laci (Rp) <span class="text-danger">*</span></label>
+                    <input type="number" name="actual_cash" class="form-control tabular-nums fw-bold" value="<?= (int) $expectedCash ?>" min="0" required>
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold">Catatan Tutup Shift</label>
+                    <textarea name="notes" class="form-control form-control-sm" rows="2"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-danger">Tutup &amp; Rekap Shift</button>
+            </div>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
+<!-- Modal Riwayat Shift -->
+<div class="modal fade" id="modalShiftHistory" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title fw-bold"><i class="bi bi-journal-check text-teal me-2"></i>Riwayat Tutup Shift Kasir (10 Terbaru)</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <?php if (($recentShifts ?? []) === []): ?>
+                    <div class="kl-empty-state py-4"><i class="bi bi-clock"></i><div>Belum ada riwayat tutup shift</div></div>
+                <?php else: ?>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle small">
+                            <thead><tr><th>Kasir</th><th>Waktu Shift</th><th class="text-end">Modal</th><th class="text-end">Ekspektasi</th><th class="text-end">Aktual</th><th class="text-end">Selisih</th><th class="text-end">Cetak</th></tr></thead>
+                            <tbody>
+                                <?php foreach ($recentShifts as $sh): ?>
+                                    <tr>
+                                        <td class="fw-semibold"><?= esc($sh['cashier_name']) ?></td>
+                                        <td class="tabular-nums"><?= format_tgl_indo($sh['opened_at'], true) ?> &rarr; <?= format_tgl_indo($sh['closed_at'], true) ?></td>
+                                        <td class="text-end tabular-nums"><?= format_rupiah($sh['opening_cash']) ?></td>
+                                        <td class="text-end tabular-nums"><?= format_rupiah($sh['expected_cash']) ?></td>
+                                        <td class="text-end tabular-nums fw-semibold"><?= format_rupiah($sh['actual_cash']) ?></td>
+                                        <td class="text-end tabular-nums <?= (float) $sh['diff_cash'] < 0 ? 'text-rose' : 'text-emerald' ?> fw-bold"><?= format_rupiah($sh['diff_cash']) ?></td>
+                                        <td class="text-end">
+                                            <button type="button" class="btn btn-light btn-sm border py-0 js-open-kwitansi"
+                                                data-url="<?= base_url('kasir/shift/print/' . (int) $sh['id'] . '?embed=1') ?>"
+                                                data-no="Shift #<?= (int) $sh['id'] ?>" title="Cetak Rekap Shift">
+                                                <i class="bi bi-printer"></i>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -211,22 +334,54 @@ foreach ($invoices as $invRow) {
         recalcDetail($(this).closest('.kasir-detail-wrapper'));
     });
 
-    $modalEl.on('submit', '.js-toggle-bpjs-form', function (e) {
+    $modalEl.on('submit', '.js-toggle-bpjs-form, .js-add-invoice-item-form, .js-del-invoice-item-form', function (e) {
         e.preventDefault();
         const $form = $(this);
         const $btn = $form.find('button[type="submit"]');
-        KlinikUI.setBtnLoading($btn, true, 'Memproses...');
+        KlinikUI.setBtnLoading($btn, true, '...');
 
         $.post($form.attr('action'), $form.serialize())
             .done(function (res) {
                 kasirDirty = true;
-                KlinikUI.toastSuccess(res.message || 'Status penjaminan BPJS diperbarui.');
+                KlinikUI.toastSuccess(res.message || 'Tagihan diperbarui.');
                 loadModalDetail(currentDetailUrl, false);
             })
             .fail(function (xhr) {
                 KlinikUI.setBtnLoading($btn, false);
-                KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal memperbarui status BPJS.');
+                KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal memperbarui tagihan.');
             });
+    });
+
+    $modalEl.on('submit', '.js-void-payment-form', function (e) {
+        e.preventDefault();
+        const $form = $(this);
+        Swal.fire({
+            icon: 'warning',
+            title: 'Void / Batalkan Pembayaran?',
+            input: 'text',
+            inputLabel: 'Alasan Void (Wajib diisi)',
+            inputPlaceholder: 'Contoh: Salah input metode / Revisi tindakan dokter',
+            showCancelButton: true,
+            confirmButtonColor: '#e11d48',
+            confirmButtonText: 'Ya, Void Pembayaran',
+            cancelButtonText: 'Batal',
+            inputValidator: (v) => (!v || !v.trim()) ? 'Alasan void wajib diisi!' : null
+        }).then(function (result) {
+            if (!result.isConfirmed) return;
+            $form.find('input[name="void_reason"]').val(result.value.trim());
+            const $btn = $form.find('button[type="submit"]');
+            KlinikUI.setBtnLoading($btn, true, 'Memproses...');
+            $.post($form.attr('action'), $form.serialize())
+                .done(function (res) {
+                    kasirDirty = true;
+                    KlinikUI.toastSuccess(res.message || 'Pembayaran berhasil di-void.');
+                    loadModalDetail(currentDetailUrl, false);
+                })
+                .fail(function (xhr) {
+                    KlinikUI.setBtnLoading($btn, false);
+                    KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal void pembayaran.');
+                });
+        });
     });
 
     $modalEl.on('submit', '.js-kasir-pay-form', function (e) {
@@ -270,6 +425,10 @@ foreach ($invoices as $invRow) {
         if ($modalEl.hasClass('show')) {
             openingKwitansiFromDetail = true;
             modalInstance.hide();
+        }
+        const shiftHistModal = bootstrap.Modal.getInstance(document.getElementById('modalShiftHistory'));
+        if (shiftHistModal && $('#modalShiftHistory').hasClass('show')) {
+            shiftHistModal.hide();
         }
         kwitansiModal.show();
     });

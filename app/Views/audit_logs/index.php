@@ -4,7 +4,15 @@
 <div class="kl-card mb-3">
     <div class="kl-card-body py-3">
         <form method="get" action="<?= base_url('audit-logs') ?>" class="row g-2 align-items-end">
-            <div class="col-md-3">
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Dari Tanggal</label>
+                <input type="date" name="date_from" class="form-control form-control-sm" value="<?= esc($filterDateFrom ?? '') ?>">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-semibold mb-1">Sampai Tanggal</label>
+                <input type="date" name="date_to" class="form-control form-control-sm" value="<?= esc($filterDateTo ?? '') ?>">
+            </div>
+            <div class="col-md-2">
                 <label class="form-label small fw-semibold mb-1">Filter Aksi</label>
                 <select name="action" class="form-select form-select-sm">
                     <option value="">Semua Aksi</option>
@@ -22,9 +30,12 @@
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3 d-flex flex-wrap gap-1 justify-content-md-end">
                 <button type="submit" class="btn btn-teal btn-sm"><i class="bi bi-funnel me-1"></i>Filter</button>
                 <a href="<?= base_url('audit-logs') ?>" class="btn btn-light btn-sm border">Reset</a>
+                <a href="<?= base_url('audit-logs?' . http_build_query(array_filter(['action' => $filterAction, 'table_name' => $filterTable, 'date_from' => $filterDateFrom ?? '', 'date_to' => $filterDateTo ?? '', 'export' => 'csv']))) ?>" class="btn btn-outline-teal btn-sm">
+                    <i class="bi bi-download me-1"></i>CSV
+                </a>
             </div>
         </form>
     </div>
@@ -32,7 +43,7 @@
 
 <div class="kl-card">
     <div class="kl-card-header">
-        <h6 class="mb-0 fw-bold"><i class="bi bi-journal-text text-teal me-2"></i>Log Aktivitas Sistem (200 Terbaru)</h6>
+        <h6 class="mb-0 fw-bold"><i class="bi bi-journal-text text-teal me-2"></i>Log Aktivitas Sistem (<?= count($logs) ?> Data)</h6>
     </div>
     <div class="kl-card-body">
         <div class="table-responsive">

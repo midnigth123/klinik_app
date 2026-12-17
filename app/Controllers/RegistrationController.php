@@ -8,16 +8,16 @@ class RegistrationController extends BaseController
 {
     public function index()
     {
-        return $this->renderRegistration('rawat_jalan');
+        return redirect()->to('/antrian?type=rawat_jalan&register=1');
     }
 
     public function igd()
     {
         $setting = $this->setting();
         if ((int) ($setting['is_igd_enabled'] ?? 1) !== 1) {
-            return redirect()->to('/registrasi')->with('error', 'Layanan IGD sedang dinonaktifkan pada pengaturan klinik.');
+            return redirect()->to('/antrian?type=rawat_jalan')->with('error', 'Layanan IGD sedang dinonaktifkan pada pengaturan klinik.');
         }
-        return $this->renderRegistration('igd');
+        return redirect()->to('/antrian?type=igd&register=1');
     }
 
     protected function renderRegistration(string $mode)
@@ -195,21 +195,55 @@ class RegistrationController extends BaseController
         }
 
         $patient = $this->db->table('patients')->where('id', $patientId)->get()->getRowArray();
-        $poly    = $this->db->table('polyclinics')->where('id', $polyclinicId)->get()->getRowArray();
-        $doctor  = $this->db->table('doctors')->where('id', $doctorId)->get()->getRowArray();
+        $poly    = $this->db->table('polyclinics')->where('id', $polyclinicId)->where('branch_id', $branchId)->get()->getRowArray();
+        $doctor  = $this->db->table('doctors')->where('id', $doctorId)->where('branch_id', $branchId)->get()->getRowArray();
         $branch  = $this->db->table('branches')->where('id', $branchId)->get()->getRowArray();
 
         if (! $patient || ! $poly || ! $doctor) {
-            return redirect()->back()->withInput()->with('error', 'Pasien, Poliklinik, dan Dokter wajib dipilih dengan valid.');
+            return redirect()->back()->withInput()->with('error', 'Pasien, Poliklinik, dan Dokter wajib dipilih dengan valid pada cabang aktif.');
         }
 
-        $today = date('Y-m-d');
-        $now   = date('Y-m-d H:i:s');
+        $today     = date('Y-m-d');
+        $visitDate = trim((string) $this->request->getPost('visit_date')) ?: $today;
+        if ($visitType === 'igd' || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $visitDate) || $visitDate < $today) {
+            $visitDate = $today;
+        }
+        $now = date('Y-m-d H:i:s');
+        $visitDatetime = ($visitDate === $today) ? $now : ($visitDate . ' 08:00:00');
+
+        // Validate doctor schedule & daily quota for Rawat Jalan (when schedules are configured)
+        if ($visitType !== 'igd') {
+            $allDocSchedules = $this->db->table('doctor_schedules')
+                ->where('doctor_id', $doctorId)
+                ->where('is_active', 1)
+                ->get()
+                ->getResultArray();
+
+            if ($allDocSchedules !== []) {
+                $targetDow     = (int) date('N', strtotime($visitDate));
+                $targetScheds  = array_values(array_filter($allDocSchedules, static fn ($s) => (int) $s['day_of_week'] === $targetDow));
+                if ($targetScheds === []) {
+                    return redirect()->back()->withInput()->with('error', 'Dokter ' . $doctor['full_name'] . ' tidak memiliki jadwal praktik aktif pada tanggal ' . format_tgl_indo($visitDate) . '.');
+                }
+
+                $dailyQuota = array_sum(array_map(static fn ($s) => (int) $s['quota'], $targetScheds));
+                $usedQuota  = $this->db->table('visits')
+                    ->where('branch_id', $branchId)
+                    ->where('doctor_id', $doctorId)
+                    ->where('visit_date', $visitDate)
+                    ->where('queue_status !=', 'batal')
+                    ->countAllResults();
+
+                if ($dailyQuota > 0 && $usedQuota >= $dailyQuota) {
+                    return redirect()->back()->withInput()->with('error', 'Kuota antrian dokter ' . $doctor['full_name'] . ' pada ' . format_tgl_indo($visitDate) . ' sudah penuh (' . $usedQuota . '/' . $dailyQuota . ').');
+                }
+            }
+        }
 
         $this->db->transStart();
 
         // Generate No Registrasi
-        $regPrefix = 'REG-' . ($branch['code'] ?? 'PUSAT') . '-' . date('Ymd') . '-';
+        $regPrefix = 'REG-' . ($branch['code'] ?? 'PUSAT') . '-' . date('Ymd', strtotime($visitDate)) . '-';
         $lastVisit = $this->db->table('visits')
             ->like('no_registrasi', $regPrefix, 'after')
             ->orderBy('id', 'DESC')
@@ -226,7 +260,7 @@ class RegistrationController extends BaseController
         $lastQueue = $this->db->table('visits')
             ->selectMax('queue_seq', 'max_seq')
             ->where('branch_id', $branchId)
-            ->where('visit_date', $today)
+            ->where('visit_date', $visitDate)
             ->where('polyclinic_id', $polyclinicId)
             ->get()
             ->getRowArray();
@@ -242,8 +276,8 @@ class RegistrationController extends BaseController
             'bpjs_sep_no'     => $guarantorType === 'bpjs' ? (trim((string) $this->request->getPost('bpjs_sep_no')) ?: null) : null,
             'polyclinic_id'   => $polyclinicId,
             'doctor_id'       => $doctorId,
-            'visit_date'      => $today,
-            'visit_datetime'  => $now,
+            'visit_date'      => $visitDate,
+            'visit_datetime'  => $visitDatetime,
             'queue_number'    => $queueNumber,
             'queue_seq'       => $queueSeq,
             'queue_status'    => 'menunggu',
@@ -294,7 +328,7 @@ class RegistrationController extends BaseController
 
         $this->audit->log('CREATE', 'visits', $visitId, 'Registrasi kunjungan ' . $noRegistrasi . ' antrian ' . $queueNumber, null, $visitData);
 
-        return redirect()->to('/antrian?type=' . $visitData['visit_type'])
-            ->with('success', 'Registrasi berhasil! No. Antrian: ' . $queueNumber . ' (' . $noRegistrasi . ')');
+        return redirect()->to('/antrian?type=' . $visitData['visit_type'] . '&date=' . $visitDate)
+            ->with('success', ($visitDate > $today ? 'Booking berhasil! ' : 'Registrasi berhasil! ') . 'No. Antrian: ' . $queueNumber . ' (' . $noRegistrasi . ')');
     }
 }
