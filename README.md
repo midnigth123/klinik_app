@@ -1,60 +1,68 @@
-# CodeIgniter 4 Framework
+# SIMKLINIK & RME — Sistem Informasi Manajemen Klinik Multi-Tenant SaaS
 
-## What is CodeIgniter?
+Aplikasi **Rekam Medis Elektronik (RME) & SIMKLINIK** terintegrasi berbasis **CodeIgniter 4 + MySQL 8.4 + Bootstrap 5** yang dirancang untuk **Klinik Umum, Klinik Pratama, Klinik Spesialis, maupun Klinik Gigi (Dental)**, dilengkapi arsitektur **SaaS Multi-Tenant (Database-per-Tenant)**.
 
-CodeIgniter is a PHP full-stack web framework that is light, fast, flexible and secure.
-More information can be found at the [official site](https://codeigniter.com).
+---
 
-This repository holds the distributable version of the framework.
-It has been built from the
-[development repository](https://github.com/codeigniter4/CodeIgniter4).
+## Fitur Utama
 
-More information about the plans for version 4 can be found in [CodeIgniter 4](https://forum.codeigniter.com/forumdisplay.php?fid=28) on the forums.
+### 1. Pelayanan Pasien & Antrian
+- **Registrasi & Anjungan Mandiri (Kiosk)**: Pendaftaran Rawat Jalan, IGD (dengan triase & toggle aktif/nonaktif), serta **Kiosk Self Check-In** (`/antrian/kiosk`) ber-QR Code.
+- **Janji Temu & Pengingat WhatsApp**: Booking jadwal kontrol (`/janji-temu`), pengingat WA 1-klik, dan *check-in* langsung ke antrian.
+- **Display Antrian TV & Cek Antrian Online**: Layar TV ruang tunggu (`/antrian/display`) dengan panggilan suara (Web Speech API) serta halaman publik mobile (`/antrian/cek`) via QR Code tiket.
 
-You can read the [user guide](https://codeigniter.com/user_guide/)
-corresponding to the latest version of the framework.
+### 2. Rekam Medis Elektronik (RME) & Dental
+- **Assessment & Tanda Vital (TTV)** serta form spesialis **Odontogram Visual Interaktif (Notasi FDI 11–48 & 51–85)** untuk Klinik Gigi dan form Kandungan.
+- **CPPT SOAP + ICD-10 & ICD-9-CM** dengan penguncian catatan final dan sistem **Addendum Terlog**.
+- **E-Resep, Order Lab, Surat Medis & Informed Consent**: Termasuk **Tanda Tangan Digital (Signature Pad)** di layar dan cetak Resume Medis.
+- **Galeri Foto Klinis & Radiologi**: Upload & preview foto *Before–After* dan rontgen (*Panoramic / Periapical*).
 
-## Important Change with index.php
+### 3. Farmasi FEFO, Kasir, BMHP & Keuangan
+- **Farmasi Lengkap**: Antrian E-Resep, Purchase Order (PO), Penerimaan Barang (FEFO), Kartu Stok & Expired Date, Stock Opname, Retur, dan Supplier.
+- **Kasir & Cicilan**: Tagihan otomatis, penyesuaian BPJS vs Umum, pembayaran lunas maupun **DP / Cicilan bertahap**, shift kasir, dan cetak kwitansi.
+- **Paket Perawatan & Membership**: Manajemen paket tindakan (misal kontrol behel / scaling) dan pelacakan kuota sesi (`/paket-perawatan`).
+- **BMHP, Alkes & Kalibrasi Alat**: Kontrol stok bahan medis habis pakai dan jadwal kalibrasi alat medis (`/inventaris-medis`).
+- **Laporan, Jasa Medis & Laba Rugi**: Grafik analitik dashboard, rekap jasa medis dokter, ekspor Excel (`.xlsx`), serta pencatatan pengeluaran & komisi asisten (`/keuangan-operasional`).
 
-`index.php` is no longer in the root of the project! It has been moved inside the *public* folder,
-for better security and separation of components.
+### 4. Bridging & SaaS Multi-Tenant
+- **Bridging SATUSEHAT & BPJS PCare** (`/bridging`): Mendukung mode **Simulasi / Demo Lokal**, **Sandbox (UAT)**, dan **Production**, lengkap dengan **Log Transaksi API**.
+- **Manajemen Tenant (Database-per-Tenant)** (`/tenants`): Auto-create database per klinik client, **1-Klik Sinkron Skema DB & Akun `dev`**, **Master Paket & Riwayat Billing**, **Global Maintenance Mode**, **Broadcast Pengumuman**, **NOC Server Monitor** (`/status`), **Health Check JSON** (`/health`), dan **Bot Alert Telegram**.
+- **White-Label**: Nama klinik, tagline, alamat, dan **Logo Klinik Custom** dapat diatur per cabang/tenant (`/master/cabang`), plus **Backup Database 1-Klik (`.sql`)**.
 
-This means that you should configure your web server to "point" to your project's *public* folder, and
-not to the project root. A better practice would be to configure a virtual host to point there. A poor practice would be to point your web server to the project root and expect to enter *public/...*, as the rest of your logic and the
-framework are exposed.
+---
 
-**Please** read the user guide for a better explanation of how CI4 works!
+## Teknologi
 
-## Repository Management
+- **Backend**: PHP 8.4, CodeIgniter 4
+- **Database**: MySQL 8.4 (`db_klinik` + dynamic `db_klinik_<tenant>`)
+- **Frontend**: Bootstrap 5.3, Bootstrap Icons, DataTables, Select2, SweetAlert2, Chart.js, QRCode.js
+- **Container**: Docker & Docker Compose (`app`, `db`, `phpmyadmin`)
 
-We use GitHub issues, in our main repository, to track **BUGS** and to track approved **DEVELOPMENT** work packages.
-We use our [forum](http://forum.codeigniter.com) to provide SUPPORT and to discuss
-FEATURE REQUESTS.
+---
 
-This repository is a "distribution" one, built by our release preparation script.
-Problems with it can be raised on our forum, or as issues in the main repository.
+## Instalasi & Menjalankan (Docker)
 
-## Contributing
+1. Jalankan container:
+   ```bash
+   docker compose up -d --build
+   ```
+2. Jalankan migrasi & seeder awal:
+   ```bash
+   docker compose exec app php spark migrate
+   docker compose exec app php spark db:seed InitialClinicSeeder
+   ```
+3. Akses aplikasi di browser:
+   - **Aplikasi**: `http://localhost:8090`
+   - **NOC Status**: `http://localhost:8090/status`
+   - **Health Check**: `http://localhost:8090/health`
+   - **phpMyAdmin**: `http://localhost:8081`
 
-We welcome contributions from the community.
+---
 
-Please read the [*Contributing to CodeIgniter*](https://github.com/codeigniter4/CodeIgniter4/blob/develop/CONTRIBUTING.md) section in the development repository.
+## Struktur Direktori Penting
 
-## Server Requirements
-
-PHP version 8.1 or higher is required, with the following extensions installed:
-
-- [intl](http://php.net/manual/en/intl.requirements.php)
-- [mbstring](http://php.net/manual/en/mbstring.installation.php)
-
-> [!WARNING]
-> - The end of life date for PHP 7.4 was November 28, 2022.
-> - The end of life date for PHP 8.0 was November 26, 2023.
-> - If you are still using PHP 7.4 or 8.0, you should upgrade immediately.
-> - The end of life date for PHP 8.1 will be December 31, 2025.
-
-Additionally, make sure that the following extensions are enabled in your PHP:
-
-- json (enabled by default - don't turn it off)
-- [mysqlnd](http://php.net/manual/en/mysqlnd.install.php) if you plan to use MySQL
-- [libcurl](http://php.net/manual/en/curl.requirements.php) if you plan to use the HTTP\CURLRequest library
+- `app/Controllers/` — Controller modul klinis, farmasi, kasir, bridging, dan tenant SaaS
+- `app/Libraries/` — `TenantService`, `SatuSehatService`, `BpjsPcareService`, `BillingService`, `RbacRegistry`, `AuditLogLibrary`
+- `app/Database/Migrations/` — Skema tabel database
+- `app/Views/` — Template UI berbasis `layouts/main.php`
+- `public/assets/css/klinik.css` & `public/assets/js/klinik.js` — Sistem desain UI & utilitas JS global
