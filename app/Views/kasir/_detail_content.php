@@ -159,9 +159,38 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
                         <hr class="my-2">
                         <div class="d-flex justify-content-between align-items-center">
                             <span class="fw-bold">Tagihan Bayar Pasien</span>
-                            <span class="fs-4 fw-bold text-teal tabular-nums js-disp-payable"><?= format_rupiah($invoice['patient_payable_total']) ?></span>
+                            <span class="fs-5 fw-bold text-dark tabular-nums js-disp-payable"><?= format_rupiah($invoice['patient_payable_total']) ?></span>
                         </div>
+                        <?php $dpPaid = (float) ($totalInstallmentsPaid ?? 0); ?>
+                        <?php if ($dpPaid > 0): ?>
+                            <div class="d-flex justify-content-between small text-emerald mt-1">
+                                <span>Sudah Dibayar (DP / Cicilan)</span>
+                                <strong class="tabular-nums">- <?= format_rupiah($dpPaid) ?></strong>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-1 pt-1 border-top">
+                                <span class="fw-bold text-teal">Sisa Tagihan</span>
+                                <span class="fs-4 fw-bold text-teal tabular-nums"><?= format_rupiah(max(0, (float) $invoice['patient_payable_total'] - $dpPaid)) ?></span>
+                            </div>
+                        <?php endif; ?>
                     </div>
+
+                    <?php if (! empty($installments)): ?>
+                        <div class="mb-3 p-2 rounded border bg-white">
+                            <div class="small fw-bold text-muted mb-1"><i class="bi bi-clock-history me-1"></i>Riwayat DP / Cicilan</div>
+                            <?php foreach ($installments as $inst): ?>
+                                <div class="d-flex justify-content-between small py-1 border-bottom">
+                                    <div>
+                                        <span class="fw-semibold"><?= strtoupper(esc($inst['payment_method'])) ?></span>
+                                        <span class="text-muted"> &bull; <?= date('d/m/y H:i', strtotime($inst['paid_at'])) ?></span>
+                                        <?php if (! empty($inst['notes'])): ?>
+                                            <div class="text-muted" style="font-size:0.72rem;"><?= esc($inst['notes']) ?></div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <strong class="tabular-nums text-emerald"><?= format_rupiah($inst['amount']) ?></strong>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
 
                     <?php if (! $isSettled): ?>
                         <form action="<?= base_url('kasir/pay/' . (int) $invoice['id']) ?>" method="post" class="js-kasir-pay-form">
@@ -200,7 +229,8 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
 
                             <div class="mb-2">
                                 <label class="form-label small fw-semibold">Nominal Dibayar Pasien (Rp)</label>
-                                <input type="number" name="paid_amount" class="form-control tabular-nums fw-bold js-input-paid" value="<?= (int) $invoice['patient_payable_total'] ?>" min="0" required>
+                                <?php $sisaPayable = max(0, (float) $invoice['patient_payable_total'] - (float) ($totalInstallmentsPaid ?? 0)); ?>
+                                <input type="number" name="paid_amount" class="form-control tabular-nums fw-bold js-input-paid" value="<?= (int) $sisaPayable ?>" min="0" required>
                             </div>
 
                             <div class="p-2 px-3 rounded bg-emerald-soft border border-success-subtle d-flex justify-content-between align-items-center mb-3">
@@ -209,9 +239,39 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
                             </div>
 
                             <button type="submit" class="btn btn-teal w-100 py-2 fw-semibold js-btn-pay-submit">
-                                <i class="bi bi-check2-circle me-1"></i>Selesaikan Pembayaran
+                                <i class="bi bi-check2-circle me-1"></i>Selesaikan Pelunasan
                             </button>
                         </form>
+
+                        <!-- Pembayaran Bertahap / Cicilan (DP) -->
+                        <div class="mt-3 pt-3 border-top">
+                            <button class="btn btn-outline-teal btn-sm w-100" type="button" data-bs-toggle="collapse" data-bs-target="#collapseInstallmentForm">
+                                <i class="bi bi-calendar2-range me-1"></i>Bayar Bertahap / Cicilan (DP)
+                            </button>
+                            <div class="collapse mt-2" id="collapseInstallmentForm">
+                                <form action="<?= base_url('kasir/installment/' . (int) $invoice['id']) ?>" method="post" class="p-2 rounded bg-light border"
+                                      onsubmit="event.preventDefault(); const f=this; $.post(f.action, $(f).serialize()).done(r=>{ KlinikUI.toastSuccess(r.message); setTimeout(()=>location.reload(),700); }).fail(x=>KlinikUI.toastError(x.responseJSON?.message));">
+                                    <?= csrf_field() ?>
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold mb-1">Nominal DP / Cicilan (Rp)</label>
+                                        <input type="number" name="amount" class="form-control form-control-sm tabular-nums" min="1000" placeholder="Misal: 500000" required>
+                                    </div>
+                                    <div class="mb-2">
+                                        <label class="form-label small fw-semibold mb-1">Metode</label>
+                                        <select name="payment_method" class="form-select form-select-sm">
+                                            <option value="tunai">Tunai</option>
+                                            <option value="qris">QRIS</option>
+                                            <option value="debit">Kartu Debit / EDC</option>
+                                            <option value="transfer">Transfer Bank</option>
+                                        </select>
+                                    </div>
+                                    <div class="mb-2">
+                                        <input type="text" name="notes" class="form-control form-control-sm" placeholder="Catatan (mis: DP Behel Tahap 1)">
+                                    </div>
+                                    <button type="submit" class="btn btn-teal btn-sm w-100">Simpan Cicilan / DP</button>
+                                </form>
+                            </div>
+                        </div>
                     <?php else: ?>
                         <div class="p-3 rounded bg-emerald-soft border border-success-subtle mb-3 small">
                             <div><strong>Metode:</strong> <?= strtoupper(esc($invoice['payment_method'] ?: '-')) ?></div>

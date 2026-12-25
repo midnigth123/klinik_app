@@ -29,6 +29,37 @@
         }
     });
 
+    $('#klSidebarBackdrop').on('click', function () {
+        body.classList.remove('sidebar-mobile-open');
+    });
+
+    // Quick Jump Command Palette (Ctrl+K / Cmd+K)
+    const quickJumpModalEl = document.getElementById('modalQuickJump');
+    const quickJumpInput = document.getElementById('quickJumpInput');
+    if (quickJumpModalEl && quickJumpInput) {
+        document.addEventListener('keydown', function (e) {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                const modal = bootstrap.Modal.getOrCreateInstance(quickJumpModalEl);
+                modal.toggle();
+            }
+        });
+
+        quickJumpModalEl.addEventListener('shown.bs.modal', function () {
+            quickJumpInput.value = '';
+            $('#quickJumpList .kl-cmd-item').show();
+            quickJumpInput.focus();
+        });
+
+        quickJumpInput.addEventListener('input', function () {
+            const q = this.value.trim().toLowerCase();
+            $('#quickJumpList .kl-cmd-item').each(function () {
+                const text = $(this).text().toLowerCase();
+                $(this).toggle(text.indexOf(q) !== -1);
+            });
+        });
+    }
+
     // Global helper namespace
     window.KlinikUI = {
         formatRupiah: function (num) {
@@ -204,5 +235,32 @@
                 }
             });
         });
+
+        // Real-time Topbar Notifications Polling
+        const $notifList = $('#notifDropdownList');
+        const $notifBadge = $('#notifBadgeCount');
+        if ($notifList.length) {
+            function fetchNotifications() {
+                $.get('/notifications/poll').done(function (res) {
+                    const items = res.items || [];
+                    if (items.length > 0) {
+                        $notifBadge.text(items.length).removeClass('d-none');
+                        let html = '';
+                        items.forEach(function (it) {
+                            html += '<li><a href="' + it.url + '" class="dropdown-item py-2 px-3 border-bottom d-flex align-items-start gap-2">' +
+                                '<i class="bi ' + it.icon + ' fs-6 mt-1"></i>' +
+                                '<div class="text-wrap"><div class="fw-semibold small text-dark">' + it.title + '</div>' +
+                                '<div class="text-muted" style="font-size:0.74rem;">' + it.sub + '</div></div></a></li>';
+                        });
+                        $notifList.html(html);
+                    } else {
+                        $notifBadge.addClass('d-none');
+                        $notifList.html('<li class="px-3 py-3 text-center text-muted small">Tidak ada notifikasi aktif saat ini.</li>');
+                    }
+                });
+            }
+            fetchNotifications();
+            setInterval(fetchNotifications, 20000);
+        }
     });
 })(jQuery);

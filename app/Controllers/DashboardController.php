@@ -89,6 +89,29 @@ class DashboardController extends BaseController
             ->get()
             ->getResultArray();
 
+        // 7-day visit trend for Dashboard chart
+        $start7 = date('Y-m-d', strtotime('-6 days'));
+        $trendRows = $this->db->table('visits')
+            ->select('visit_date, COUNT(*) as total')
+            ->where('branch_id', $branchId)
+            ->where('visit_date >=', $start7)
+            ->where('visit_date <=', $today)
+            ->where('queue_status !=', 'batal')
+            ->groupBy('visit_date')
+            ->get()
+            ->getResultArray();
+        $trendMap = [];
+        foreach ($trendRows as $tr) {
+            $trendMap[$tr['visit_date']] = (int) $tr['total'];
+        }
+        $trendLabels = [];
+        $trendValues = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $d = date('Y-m-d', strtotime("-{$i} days"));
+            $trendLabels[] = date('d/m', strtotime($d));
+            $trendValues[] = $trendMap[$d] ?? 0;
+        }
+
         return view('dashboard/index', $this->sharedViewData([
             'pageTitle'            => 'Dashboard Klinik',
             'pageSubtitle'         => 'Ringkasan operasional harian — ' . format_tgl_indo($today),
@@ -98,6 +121,8 @@ class DashboardController extends BaseController
             'igdCount'             => $igdCount,
             'totalVisitsToday'     => count($visitsToday),
             'activeQueueCount'     => $activeQueueCount,
+            'trendLabels'          => $trendLabels,
+            'trendValues'          => $trendValues,
             'pendingPrescriptions' => $pendingPrescriptions,
             'pendingLabs'          => $pendingLabs,
             'todayRevenue'         => $todayRevenue,

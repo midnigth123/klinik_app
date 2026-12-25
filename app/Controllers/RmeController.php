@@ -241,6 +241,7 @@ class RmeController extends BaseController
             'medicines'           => $medicines,
             'labTests'            => $labTests,
             'letters'             => $letters,
+            'mediaList'           => $this->getPatientMedia((int) $visit['patient_id']),
         ]));
     }
 
@@ -1052,12 +1053,17 @@ class RmeController extends BaseController
                 'diagnosis'     => trim((string) $this->request->getPost('diagnosis')) ?: '-',
             ];
         } else {
+            $sigData = trim((string) $this->request->getPost('signature_data'));
+            if ($sigData !== '' && ! str_starts_with($sigData, 'data:image/png;base64,')) {
+                $sigData = '';
+            }
             $dataJson = [
                 'action_name'      => trim((string) $this->request->getPost('action_name')) ?: '-',
                 'risk_info'        => trim((string) $this->request->getPost('risk_info')) ?: '-',
                 'consent_decision' => (string) ($this->request->getPost('consent_decision') ?: 'SETUJU DILAKUKAN TINDAKAN'),
                 'signer_name'      => trim((string) $this->request->getPost('signer_name')) ?: '-',
                 'signer_relation'  => trim((string) $this->request->getPost('signer_relation')) ?: 'Pasien Sendiri',
+                'signature_data'   => $sigData ?: null,
             ];
         }
 
@@ -1113,5 +1119,159 @@ class RmeController extends BaseController
             'letter'        => $letter,
             'letterTitle'   => $titleMap[$letter['letter_type']] ?? 'Surat Medis',
         ]);
+    }
+
+    private function ensureMediaTable(): void
+    {
+        if (! $this->db->tableExists('rme_media')) {
+            $this->db->query("CREATE TABLE IF NOT EXISTS `rme_media` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `branch_id` INT UNSIGNED NOT NULL DEFAULT 1,
+                `visit_id` BIGINT UNSIGNED NOT NULL,
+                `patient_id` BIGINT UNSIGNED NOT NULL,
+                `category` VARCHAR(40) NOT NULL DEFAULT 'penunjang',
+                `title` VARCHAR(160) NOT NULL,
+                `file_path` VARCHAR(255) NOT NULL,
+                `mime_type` VARCHAR(80) NOT NULL,
+                `file_size` INT UNSIGNED NOT NULL DEFAULT 0,
+                `notes` TEXT NULL,
+                `uploaded_by` INT UNSIGNED NULL,
+                `uploaded_by_name` VARCHAR(120) NULL,
+                `created_at` DATETIME NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx_visit_patient` (`visit_id`, `patient_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        }
+    }
+
+    private function getPatientMedia(int $patientId): array
+    {
+        $this->ensureMediaTable();
+
+        return $this->db->table('rme_media m')
+            ->select('m.*, v.visit_date, v.no_registrasi')
+            ->join('visits v', 'v.id = m.visit_id', 'left')
+            ->where('m.patient_id', $patientId)
+            ->orderBy('m.id', 'DESC')
+            ->get()
+            ->getResultArray();
+    }
+
+    public function uploadMedia(int $visitId)
+    {
+        $this->ensureMediaTable();
+        $branchId = $this->branchId();
+
+        $visit = $this->db->table('visits')
+            ->where('id', $visitId)
+            ->where('branch_id', $branchId)
+            ->get()
+            ->getRowArray();
+
+        if (! $visit) {
+            return $this->jsonError('Data kunjungan tidak ditemukan.', 404);
+        }
+
+        $file = $this->request->getFile('media_file');
+        if (! $file || ! $file->isValid() || $file->hasMoved()) {
+            return $this->jsonError('File gambar/radiologi tidak valid atau gagal diunggah.');
+        }
+
+        $ext = strtolower($file->getExtension());
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true)) {
+            return $this->jsonError('Format file harus JPG, PNG, WEBP, atau PDF.');
+        }
+        if ($file->getSizeByUnit('mb') > 8) {
+            return $this->jsonError('Ukuran file maksimal 8 MB.');
+        }
+
+        $category = (string) ($this->request->getPost('category') ?: 'penunjang');
+        if (! in_array($category, ['before', 'after', 'panoramic', 'periapical', 'penunjang'], true)) {
+            $category = 'penunjang';
+        }
+
+        $title = trim((string) $this->request->getPost('title'));
+        if ($title === '') {
+            $title = $file->getClientName();
+        }
+
+        $subDir    = 'rme_media/' . date('Ym');
+        $targetDir = WRITEPATH . 'uploads/' . $subDir;
+        if (! is_dir($targetDir)) {
+            mkdir($targetDir, 0775, true);
+        }
+
+        $newName = $file->getRandomName();
+        $file->move($targetDir, $newName);
+
+        $now = date('Y-m-d H:i:s');
+        $row = [
+            'branch_id'        => $branchId,
+            'visit_id'         => $visitId,
+            'patient_id'       => (int) $visit['patient_id'],
+            'category'         => $category,
+            'title'            => $title,
+            'file_path'        => $subDir . '/' . $newName,
+            'mime_type'        => $file->getClientMimeType() ?: ('image/' . $ext),
+            'file_size'        => (int) $file->getSize(),
+            'notes'            => trim((string) $this->request->getPost('notes')) ?: null,
+            'uploaded_by'      => (int) $this->session->get('user_id'),
+            'uploaded_by_name' => (string) $this->session->get('full_name'),
+            'created_at'       => $now,
+        ];
+
+        $this->db->table('rme_media')->insert($row);
+        $mediaId = (int) $this->db->insertID();
+        $this->audit->log('UPLOAD_MEDIA', 'rme_media', $mediaId, 'Upload foto/radiologi: ' . $title);
+
+        return $this->jsonSuccess('Foto / berkas radiologi berhasil diunggah.', ['id' => $mediaId]);
+    }
+
+    public function viewMedia(int $mediaId)
+    {
+        $this->ensureMediaTable();
+        $media = $this->db->table('rme_media')
+            ->where('id', $mediaId)
+            ->where('branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
+
+        if (! $media) {
+            return $this->response->setStatusCode(404)->setBody('File tidak ditemukan.');
+        }
+
+        $fullPath = WRITEPATH . 'uploads/' . ltrim($media['file_path'], '/');
+        if (! is_file($fullPath)) {
+            return $this->response->setStatusCode(404)->setBody('Berkas fisik tidak ditemukan.');
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', $media['mime_type'] ?: 'application/octet-stream')
+            ->setHeader('Content-Disposition', 'inline; filename="' . basename($fullPath) . '"')
+            ->setBody((string) file_get_contents($fullPath));
+    }
+
+    public function deleteMedia(int $mediaId)
+    {
+        $this->ensureMediaTable();
+        $media = $this->db->table('rme_media')
+            ->where('id', $mediaId)
+            ->where('branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
+
+        if (! $media) {
+            return $this->jsonError('Media tidak ditemukan.', 404);
+        }
+
+        $fullPath = WRITEPATH . 'uploads/' . ltrim($media['file_path'], '/');
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        }
+
+        $this->db->table('rme_media')->where('id', $mediaId)->delete();
+        $this->audit->log('DELETE_MEDIA', 'rme_media', $mediaId, 'Hapus foto/radiologi: ' . $media['title']);
+
+        return $this->jsonSuccess('Foto / berkas berhasil dihapus.');
     }
 }

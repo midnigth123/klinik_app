@@ -100,6 +100,12 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
             <span class="badge bg-secondary-subtle text-dark ms-1 tabular-nums"><?= count($letters ?? []) ?></span>
         </button>
     </li>
+    <li class="nav-item">
+        <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMedia" type="button">
+            <i class="bi bi-images me-1"></i>6. Foto &amp; Radiologi
+            <span class="badge bg-teal-soft text-teal ms-1 tabular-nums"><?= count($mediaList ?? []) ?></span>
+        </button>
+    </li>
 </ul>
 
 <div class="tab-content kl-card kl-rme-tab-content">
@@ -837,6 +843,14 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                             <label class="form-label small fw-semibold">Hubungan</label>
                             <input type="text" name="signer_relation" class="form-control form-control-sm" value="Pasien Sendiri">
                         </div>
+                        <div class="col-12 mt-2">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label small fw-semibold mb-0"><i class="bi bi-pen text-teal me-1"></i>Tanda Tangan Digital Pasien / Wali</label>
+                                <button type="button" class="btn btn-light btn-sm border py-0 px-2" id="btnClearSig" style="font-size:0.74rem;">Hapus TTD</button>
+                            </div>
+                            <canvas id="consentSigPad" width="380" height="125" style="width:100%;height:125px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;touch-action:none;cursor:crosshair;"></canvas>
+                            <input type="hidden" name="signature_data" id="consentSigInput">
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -873,6 +887,115 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                                     data-url="<?= base_url('rme/letter/' . (int) $lt['id'] . '/print?embed=1') ?>">
                                     <i class="bi bi-printer me-1"></i>Preview &amp; Cetak
                                 </button>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 6: GALERI FOTO KLINIS & RADIOLOGI (RONTGEN)                       -->
+    <!-- ===================================================================== -->
+    <div class="tab-pane fade kl-card-body" id="tabMedia">
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">
+                    <i class="bi bi-cloud-arrow-up me-1"></i>Unggah Foto Klinis / Rontgen
+                </h6>
+                <form id="formRmeMedia" enctype="multipart/form-data">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Kategori Berkas <span class="text-danger">*</span></label>
+                        <select name="category" class="form-select form-select-sm" required>
+                            <option value="before">Foto Sebelum Perawatan (Before)</option>
+                            <option value="after">Foto Sesudah Perawatan (After)</option>
+                            <option value="panoramic">Rontgen Panoramic</option>
+                            <option value="periapical">Rontgen Periapical</option>
+                            <option value="penunjang">Hasil Penunjang / USG Lainnya</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Judul / Nama Foto <span class="text-danger">*</span></label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Misal: Foto Gigi 16 Sebelum Tambal" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Pilih File (JPG, PNG, WEBP, PDF &bull; Maks 8 MB) <span class="text-danger">*</span></label>
+                        <input type="file" name="media_file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Catatan Klinis</label>
+                        <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Keterangan posisi gigi, hasil bacaan rontgen, dll."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-teal btn-sm w-100" id="btnUploadMedia">
+                        <i class="bi bi-upload me-1"></i>Unggah ke Galeri Pasien
+                    </button>
+                </form>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-images text-teal me-1"></i>Galeri Foto &amp; Radiologi Pasien</h6>
+                    <span class="badge badge-teal tabular-nums"><?= count($mediaList ?? []) ?> Berkas</span>
+                </div>
+
+                <?php if (empty($mediaList)): ?>
+                    <div class="kl-empty-state">
+                        <i class="bi bi-camera"></i>
+                        <div class="fw-semibold">Belum ada foto klinis atau hasil rontgen</div>
+                        <small>Unggah foto Before/After atau hasil rontgen gigi di formulir sebelah kiri.</small>
+                    </div>
+                <?php else: ?>
+                    <?php
+                    $catLabels = [
+                        'before'     => ['Before', 'badge-amber'],
+                        'after'      => ['After', 'badge-emerald'],
+                        'panoramic'  => ['Panoramic', 'badge-teal'],
+                        'periapical' => ['Periapical', 'badge-teal'],
+                        'penunjang'  => ['Penunjang', 'bg-light text-dark border'],
+                    ];
+                    ?>
+                    <div class="row g-3">
+                        <?php foreach ($mediaList as $m): ?>
+                            <?php
+                            [$catLabel, $catClass] = $catLabels[$m['category']] ?? ['Penunjang', 'bg-light text-dark border'];
+                            $isPdf    = str_contains((string) $m['mime_type'], 'pdf');
+                            $mediaUrl = base_url('rme/media/' . (int) $m['id']);
+                            ?>
+                            <div class="col-sm-6 col-md-4">
+                                <div class="border rounded-3 overflow-hidden bg-white h-100 d-flex flex-column shadow-sm">
+                                    <div class="bg-light d-flex align-items-center justify-content-center position-relative" style="height:155px;cursor:pointer;"
+                                         onclick="<?= $isPdf ? "window.open('" . esc($mediaUrl) . "', '_blank')" : "openMediaPreview('" . esc($mediaUrl) . "', '" . esc($m['title'], 'js') . "')" ?>">
+                                        <?php if ($isPdf): ?>
+                                            <div class="text-center text-danger">
+                                                <i class="bi bi-file-earmark-pdf fs-1"></i>
+                                                <div class="small fw-semibold">Dokumen PDF</div>
+                                            </div>
+                                        <?php else: ?>
+                                            <img src="<?= esc($mediaUrl) ?>" alt="<?= esc($m['title']) ?>" style="width:100%;height:100%;object-fit:cover;">
+                                        <?php endif; ?>
+                                        <span class="badge <?= $catClass ?> position-absolute top-0 start-0 m-2"><?= esc($catLabel) ?></span>
+                                    </div>
+                                    <div class="p-2 flex-grow-1 d-flex flex-column justify-content-between">
+                                        <div>
+                                            <div class="fw-semibold small text-dark text-truncate" title="<?= esc($m['title']) ?>"><?= esc($m['title']) ?></div>
+                                            <div class="text-muted" style="font-size:0.72rem;">
+                                                <?= ! empty($m['visit_date']) ? format_tgl_indo($m['visit_date']) : '-' ?>
+                                                <?php if (! empty($m['notes'])): ?>
+                                                    &bull; <?= esc($m['notes']) ?>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                                            <a href="<?= esc($mediaUrl) ?>" target="_blank" class="btn btn-light btn-sm border py-0 px-2" style="font-size:0.74rem;">
+                                                <i class="bi bi-arrows-fullscreen me-1"></i>Buka
+                                            </a>
+                                            <button type="button" class="btn btn-light btn-sm border text-danger py-0 px-2 js-delete-media" data-id="<?= (int) $m['id'] ?>" style="font-size:0.74rem;">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -1044,6 +1167,14 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                             <label class="form-label small fw-semibold">Hubungan</label>
                             <input type="text" name="signer_relation" class="form-control form-control-sm" value="Pasien Sendiri">
                         </div>
+                        <div class="col-12 mt-2">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label small fw-semibold mb-0"><i class="bi bi-pen text-teal me-1"></i>Tanda Tangan Digital Pasien / Wali</label>
+                                <button type="button" class="btn btn-light btn-sm border py-0 px-2" id="btnClearSig" style="font-size:0.74rem;">Hapus TTD</button>
+                            </div>
+                            <canvas id="consentSigPad" width="380" height="125" style="width:100%;height:125px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;touch-action:none;cursor:crosshair;"></canvas>
+                            <input type="hidden" name="signature_data" id="consentSigInput">
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -1080,6 +1211,115 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                                     data-url="<?= base_url('rme/letter/' . (int) $lt['id'] . '/print?embed=1') ?>">
                                     <i class="bi bi-printer me-1"></i>Preview &amp; Cetak
                                 </button>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 6: GALERI FOTO KLINIS & RADIOLOGI (RONTGEN)                       -->
+    <!-- ===================================================================== -->
+    <div class="tab-pane fade kl-card-body" id="tabMedia">
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <h6 class="fw-bold text-teal border-bottom pb-2 mb-3">
+                    <i class="bi bi-cloud-arrow-up me-1"></i>Unggah Foto Klinis / Rontgen
+                </h6>
+                <form id="formRmeMedia" enctype="multipart/form-data">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Kategori Berkas <span class="text-danger">*</span></label>
+                        <select name="category" class="form-select form-select-sm" required>
+                            <option value="before">Foto Sebelum Perawatan (Before)</option>
+                            <option value="after">Foto Sesudah Perawatan (After)</option>
+                            <option value="panoramic">Rontgen Panoramic</option>
+                            <option value="periapical">Rontgen Periapical</option>
+                            <option value="penunjang">Hasil Penunjang / USG Lainnya</option>
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Judul / Nama Foto <span class="text-danger">*</span></label>
+                        <input type="text" name="title" class="form-control form-control-sm" placeholder="Misal: Foto Gigi 16 Sebelum Tambal" required>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Pilih File (JPG, PNG, WEBP, PDF &bull; Maks 8 MB) <span class="text-danger">*</span></label>
+                        <input type="file" name="media_file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Catatan Klinis</label>
+                        <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Keterangan posisi gigi, hasil bacaan rontgen, dll."></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-teal btn-sm w-100" id="btnUploadMedia">
+                        <i class="bi bi-upload me-1"></i>Unggah ke Galeri Pasien
+                    </button>
+                </form>
+            </div>
+
+            <div class="col-lg-8">
+                <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                    <h6 class="fw-bold mb-0"><i class="bi bi-images text-teal me-1"></i>Galeri Foto &amp; Radiologi Pasien</h6>
+                    <span class="badge badge-teal tabular-nums"><?= count($mediaList ?? []) ?> Berkas</span>
+                </div>
+
+                <?php if (empty($mediaList)): ?>
+                    <div class="kl-empty-state">
+                        <i class="bi bi-camera"></i>
+                        <div class="fw-semibold">Belum ada foto klinis atau hasil rontgen</div>
+                        <small>Unggah foto Before/After atau hasil rontgen gigi di formulir sebelah kiri.</small>
+                    </div>
+                <?php else: ?>
+                    <?php
+                    $catLabels = [
+                        'before'     => ['Before', 'badge-amber'],
+                        'after'      => ['After', 'badge-emerald'],
+                        'panoramic'  => ['Panoramic', 'badge-teal'],
+                        'periapical' => ['Periapical', 'badge-teal'],
+                        'penunjang'  => ['Penunjang', 'bg-light text-dark border'],
+                    ];
+                    ?>
+                    <div class="row g-3">
+                        <?php foreach ($mediaList as $m): ?>
+                            <?php
+                            [$catLabel, $catClass] = $catLabels[$m['category']] ?? ['Penunjang', 'bg-light text-dark border'];
+                            $isPdf    = str_contains((string) $m['mime_type'], 'pdf');
+                            $mediaUrl = base_url('rme/media/' . (int) $m['id']);
+                            ?>
+                            <div class="col-sm-6 col-md-4">
+                                <div class="border rounded-3 overflow-hidden bg-white h-100 d-flex flex-column shadow-sm">
+                                    <div class="bg-light d-flex align-items-center justify-content-center position-relative" style="height:155px;cursor:pointer;"
+                                         onclick="<?= $isPdf ? "window.open('" . esc($mediaUrl) . "', '_blank')" : "openMediaPreview('" . esc($mediaUrl) . "', '" . esc($m['title'], 'js') . "')" ?>">
+                                        <?php if ($isPdf): ?>
+                                            <div class="text-center text-danger">
+                                                <i class="bi bi-file-earmark-pdf fs-1"></i>
+                                                <div class="small fw-semibold">Dokumen PDF</div>
+                                            </div>
+                                        <?php else: ?>
+                                            <img src="<?= esc($mediaUrl) ?>" alt="<?= esc($m['title']) ?>" style="width:100%;height:100%;object-fit:cover;">
+                                        <?php endif; ?>
+                                        <span class="badge <?= $catClass ?> position-absolute top-0 start-0 m-2"><?= esc($catLabel) ?></span>
+                                    </div>
+                                    <div class="p-2 flex-grow-1 d-flex flex-column justify-content-between">
+                                        <div>
+                                            <div class="fw-semibold small text-dark text-truncate" title="<?= esc($m['title']) ?>"><?= esc($m['title']) ?></div>
+                                            <div class="text-muted" style="font-size:0.72rem;">
+                                                <?= ! empty($m['visit_date']) ? format_tgl_indo($m['visit_date']) : '-' ?>
+                                                <?php if (! empty($m['notes'])): ?>
+                                                    &bull; <?= esc($m['notes']) ?>
+                                                <?php endif; ?>
+                                            </div>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
+                                            <a href="<?= esc($mediaUrl) ?>" target="_blank" class="btn btn-light btn-sm border py-0 px-2" style="font-size:0.74rem;">
+                                                <i class="bi bi-arrows-fullscreen me-1"></i>Buka
+                                            </a>
+                                            <button type="button" class="btn btn-light btn-sm border text-danger py-0 px-2 js-delete-media" data-id="<?= (int) $m['id'] ?>" style="font-size:0.74rem;">
+                                                <i class="bi bi-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         <?php endforeach; ?>
                     </div>
@@ -1833,6 +2073,55 @@ $('#btnFinishVisit').on('click', function () {
     });
 
     syncOdontoState(false);
+    const sigCanvas = document.getElementById('consentSigPad');
+    if (sigCanvas) {
+        const ctx = sigCanvas.getContext('2d');
+        let drawing = false;
+        window._sigHasInk = false;
+
+        function getPos(ev) {
+            const rect = sigCanvas.getBoundingClientRect();
+            const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+            return {
+                x: (clientX - rect.left) * (sigCanvas.width / rect.width),
+                y: (clientY - rect.top) * (sigCanvas.height / rect.height)
+            };
+        }
+
+        function startDraw(ev) {
+            drawing = true;
+            window._sigHasInk = true;
+            const p = getPos(ev);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#0f172a';
+            ev.preventDefault();
+        }
+        function moveDraw(ev) {
+            if (!drawing) return;
+            const p = getPos(ev);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            ev.preventDefault();
+        }
+        function endDraw() { drawing = false; }
+
+        sigCanvas.addEventListener('mousedown', startDraw);
+        sigCanvas.addEventListener('mousemove', moveDraw);
+        window.addEventListener('mouseup', endDraw);
+        sigCanvas.addEventListener('touchstart', startDraw, { passive: false });
+        sigCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+        window.addEventListener('touchend', endDraw);
+
+        $('#btnClearSig').on('click', function () {
+            ctx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+            window._sigHasInk = false;
+            $('#consentSigInput').val('');
+        });
+    }
 })();
 
 // =========================================================================
@@ -1944,6 +2233,55 @@ $('#btnFinishVisit').on('click', function () {
         }
         usgModal.show();
     });
+    const sigCanvas = document.getElementById('consentSigPad');
+    if (sigCanvas) {
+        const ctx = sigCanvas.getContext('2d');
+        let drawing = false;
+        window._sigHasInk = false;
+
+        function getPos(ev) {
+            const rect = sigCanvas.getBoundingClientRect();
+            const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+            return {
+                x: (clientX - rect.left) * (sigCanvas.width / rect.width),
+                y: (clientY - rect.top) * (sigCanvas.height / rect.height)
+            };
+        }
+
+        function startDraw(ev) {
+            drawing = true;
+            window._sigHasInk = true;
+            const p = getPos(ev);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#0f172a';
+            ev.preventDefault();
+        }
+        function moveDraw(ev) {
+            if (!drawing) return;
+            const p = getPos(ev);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            ev.preventDefault();
+        }
+        function endDraw() { drawing = false; }
+
+        sigCanvas.addEventListener('mousedown', startDraw);
+        sigCanvas.addEventListener('mousemove', moveDraw);
+        window.addEventListener('mouseup', endDraw);
+        sigCanvas.addEventListener('touchstart', startDraw, { passive: false });
+        sigCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+        window.addEventListener('touchend', endDraw);
+
+        $('#btnClearSig').on('click', function () {
+            ctx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+            window._sigHasInk = false;
+            $('#consentSigInput').val('');
+        });
+    }
 })();
 
 // =========================================================================
@@ -1964,6 +2302,9 @@ $('#btnFinishVisit').on('click', function () {
 
     $('#formClinicLetter').on('submit', function (e) {
         e.preventDefault();
+        if (window._sigHasInk && document.getElementById('consentSigPad')) {
+            $('#consentSigInput').val(document.getElementById('consentSigPad').toDataURL('image/png'));
+        }
         const $btn = $('#btnSaveLetter');
         KlinikUI.setBtnLoading($btn, true, 'Menerbitkan...');
         $.post('<?= base_url('rme/visit/' . (int) $visit['id'] . '/letter') ?>', $(this).serialize())
@@ -1990,6 +2331,99 @@ $('#btnFinishVisit').on('click', function () {
     $printModalEl.on('hidden.bs.modal', function () {
         $('#rmePrintFrame').attr('src', 'about:blank');
     });
+
+    window.openMediaPreview = function (url, title) {
+        $('#attachmentTitle').text(title || 'Preview Foto Klinis / Radiologi');
+        $('#attachmentImg').attr('src', url);
+        $('#attachmentDownload').attr('href', url);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAttachment')).show();
+    };
+
+    $('#formRmeMedia').on('submit', function (e) {
+        e.preventDefault();
+        const $btn = $('#btnUploadMedia');
+        const formData = new FormData(this);
+        KlinikUI.setBtnLoading($btn, true, 'Mengunggah...');
+        $.ajax({
+            url: '<?= base_url('rme/visit/' . (int) $visit['id'] . '/media') ?>',
+            method: 'POST',
+            data: formData,
+            processData: false,
+            contentType: false
+        }).done(res => {
+            KlinikUI.toastSuccess(res.message);
+            setTimeout(() => location.reload(), 650);
+        }).fail(xhr => {
+            KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal mengunggah berkas.');
+        }).always(() => KlinikUI.setBtnLoading($btn, false));
+    });
+
+    $(document).on('click', '.js-delete-media', function () {
+        const id = $(this).data('id');
+        KlinikUI.confirm({
+            title: 'Hapus Foto / Berkas?',
+            text: 'Berkas yang dihapus tidak dapat dikembalikan.',
+            confirmButtonColor: '#e11d48',
+            confirmButtonText: 'Ya, Hapus'
+        }).then(res => {
+            if (!res.isConfirmed) return;
+            $.post('<?= base_url('rme/media/delete/') ?>' + id)
+                .done(r => {
+                    KlinikUI.toastSuccess(r.message);
+                    setTimeout(() => location.reload(), 600);
+                })
+                .fail(xhr => KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal menghapus berkas.'));
+        });
+    });
+    const sigCanvas = document.getElementById('consentSigPad');
+    if (sigCanvas) {
+        const ctx = sigCanvas.getContext('2d');
+        let drawing = false;
+        window._sigHasInk = false;
+
+        function getPos(ev) {
+            const rect = sigCanvas.getBoundingClientRect();
+            const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+            const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+            return {
+                x: (clientX - rect.left) * (sigCanvas.width / rect.width),
+                y: (clientY - rect.top) * (sigCanvas.height / rect.height)
+            };
+        }
+
+        function startDraw(ev) {
+            drawing = true;
+            window._sigHasInk = true;
+            const p = getPos(ev);
+            ctx.beginPath();
+            ctx.moveTo(p.x, p.y);
+            ctx.lineWidth = 2.2;
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = '#0f172a';
+            ev.preventDefault();
+        }
+        function moveDraw(ev) {
+            if (!drawing) return;
+            const p = getPos(ev);
+            ctx.lineTo(p.x, p.y);
+            ctx.stroke();
+            ev.preventDefault();
+        }
+        function endDraw() { drawing = false; }
+
+        sigCanvas.addEventListener('mousedown', startDraw);
+        sigCanvas.addEventListener('mousemove', moveDraw);
+        window.addEventListener('mouseup', endDraw);
+        sigCanvas.addEventListener('touchstart', startDraw, { passive: false });
+        sigCanvas.addEventListener('touchmove', moveDraw, { passive: false });
+        window.addEventListener('touchend', endDraw);
+
+        $('#btnClearSig').on('click', function () {
+            ctx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+            window._sigHasInk = false;
+            $('#consentSigInput').val('');
+        });
+    }
 })();
 </script>
 <?= $this->endSection() ?>

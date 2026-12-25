@@ -95,27 +95,39 @@ if (! function_exists('can_any_menu')) {
 if (! function_exists('active_branch_id')) {
     function active_branch_id(): int
     {
+        static $cachedBranchId = null;
         $session = session();
         $branchId = $session->get('active_branch_id') ?? $session->get('branch_id');
         if ($branchId) {
             return (int) $branchId;
         }
+        if ($cachedBranchId !== null) {
+            return $cachedBranchId;
+        }
         $db = Database::connect();
         $main = $db->table('branches')->orderBy('is_main', 'DESC')->orderBy('id', 'ASC')->get()->getRowArray();
-        return $main ? (int) $main['id'] : 1;
+        $cachedBranchId = $main ? (int) $main['id'] : 1;
+
+        return $cachedBranchId;
     }
 }
 
 if (! function_exists('clinic_setting')) {
     function clinic_setting(?int $branchId = null): array
     {
-        $db = Database::connect();
+        static $cachedSettings = [];
         $bid = $branchId ?? active_branch_id();
+        $cacheKey = (string) session()->get('tenant_db') . ':' . $bid;
+        if (isset($cachedSettings[$cacheKey])) {
+            return $cachedSettings[$cacheKey];
+        }
+
+        $db = Database::connect();
         $setting = $db->table('clinic_settings')->where('branch_id', $bid)->get()->getRowArray();
         if (! $setting) {
             $setting = $db->table('clinic_settings')->orderBy('id', 'ASC')->get()->getRowArray();
         }
-        return $setting ?? [
+        $cachedSettings[$cacheKey] = $setting ?? [
             'clinic_name'         => 'Klinik Medika Nusantara',
             'clinic_tagline'      => 'Sistem RME Klinik Terpadu',
             'clinic_address'      => '-',
@@ -127,6 +139,8 @@ if (! function_exists('clinic_setting')) {
             'bpjs_bridging_mode'  => 'manual',
             'satusehat_enabled'   => 1,
         ];
+
+        return $cachedSettings[$cacheKey];
     }
 }
 

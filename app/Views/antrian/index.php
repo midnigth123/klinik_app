@@ -4,23 +4,32 @@
 <?php $isIgdMode = ($visitType ?? 'rawat_jalan') === 'igd'; ?>
 <div class="kl-card mb-3">
     <div class="kl-card-body py-3">
-        <form method="get" action="<?= base_url('antrian') ?>" class="row g-2 align-items-end">
+        <form method="get" action="<?= base_url('antrian') ?>" class="row g-3 align-items-end">
             <input type="hidden" name="type" value="<?= esc($visitType) ?>">
-            <div class="col-md-3">
+            <div class="col-sm-6 col-md-3">
                 <label class="form-label small fw-semibold mb-1">Tanggal Kunjungan</label>
-                <input type="date" name="date" class="form-control form-control-sm" value="<?= esc($filterDate) ?>">
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-calendar3 text-teal"></i></span>
+                    <input type="date" name="date" class="form-control" value="<?= esc($filterDate) ?>">
+                    <?php if ($filterDate !== date('Y-m-d')): ?>
+                        <a href="<?= base_url('antrian?type=' . urlencode($visitType)) ?>" class="btn btn-light border" title="Reset ke Hari Ini">Hari Ini</a>
+                    <?php endif; ?>
+                </div>
             </div>
             <?php if (! $isIgdMode): ?>
-            <div class="col-md-4">
+            <div class="col-sm-6 col-md-4">
                 <label class="form-label small fw-semibold mb-1">Filter Poliklinik</label>
-                <select name="polyclinic_id" class="form-select form-select-sm">
-                    <option value="0">Semua Poliklinik</option>
-                    <?php foreach ($polis as $pol): ?>
-                        <option value="<?= (int) $pol['id'] ?>" <?= (int) $filterPolyId === (int) $pol['id'] ? 'selected' : '' ?>>
-                            <?= esc($pol['name']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="bi bi-hospital text-teal"></i></span>
+                    <select name="polyclinic_id" class="form-select">
+                        <option value="0">Semua Poliklinik</option>
+                        <?php foreach ($polis as $pol): ?>
+                            <option value="<?= (int) $pol['id'] ?>" <?= (int) $filterPolyId === (int) $pol['id'] ? 'selected' : '' ?>>
+                                <?= esc($pol['name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
             </div>
             <?php endif; ?>
             <div class="<?= $isIgdMode ? 'col-md-9' : 'col-md-5' ?> d-flex flex-wrap gap-2 justify-content-md-end">
@@ -40,18 +49,30 @@
 
 <div class="kl-card">
     <div class="kl-card-header">
-        <h6 class="mb-0 fw-bold">
-            <i class="bi <?= $isIgdMode ? 'bi-heart-pulse-fill text-rose' : 'bi-people text-teal' ?> me-2"></i>
-            <?= $isIgdMode ? 'Daftar Pasien & Triase IGD' : 'Daftar Pasien & Antrian Rawat Jalan' ?> (<?= format_tgl_indo($filterDate) ?>)
-        </h6>
-        <span class="badge badge-teal tabular-nums"><?= count($visits) ?> Kunjungan</span>
+        <div class="d-flex align-items-center gap-2">
+            <span class="rounded-3 d-inline-flex align-items-center justify-content-center <?= $isIgdMode ? 'bg-rose-soft text-rose' : 'bg-teal-soft text-teal' ?>" style="width:34px;height:34px;">
+                <i class="bi <?= $isIgdMode ? 'bi-heart-pulse-fill' : 'bi-people-fill' ?>"></i>
+            </span>
+            <div>
+                <h6 class="mb-0 fw-bold">
+                    <?= $isIgdMode ? 'Daftar Pasien & Triase IGD' : 'Daftar Pasien & Antrian Rawat Jalan' ?>
+                </h6>
+                <small class="text-muted"><?= format_tgl_indo($filterDate) ?></small>
+            </div>
+        </div>
+        <span class="badge badge-teal tabular-nums fs-6 px-3 py-2"><?= count($visits) ?> Kunjungan</span>
     </div>
     <div class="kl-card-body">
         <?php if ($visits === []): ?>
             <div class="kl-empty-state">
-                <i class="bi bi-calendar-x"></i>
+                <i class="bi bi-calendar2-x"></i>
                 <div class="fw-semibold">Tidak ada kunjungan pada tanggal &amp; filter ini</div>
-                <small>Klik tombol <strong><?= $isIgdMode ? 'Tambah Registrasi IGD' : 'Tambah Registrasi RJ' ?></strong> di atas untuk mendaftarkan pasien baru.</small>
+                <p class="small text-muted mb-3">Belum ada pasien yang terdaftar untuk filter tanggal atau poliklinik yang dipilih.</p>
+                <?php if (can_menu('registrasi')): ?>
+                    <button type="button" class="btn <?= $isIgdMode ? 'btn-danger' : 'btn-teal' ?> btn-sm px-3" data-bs-toggle="modal" data-bs-target="#modalRegistrasi">
+                        <i class="bi bi-person-plus me-1"></i><?= $isIgdMode ? 'Daftarkan Pasien IGD' : 'Daftarkan Pasien Baru' ?>
+                    </button>
+                <?php endif; ?>
             </div>
         <?php else: ?>
             <div class="table-responsive">

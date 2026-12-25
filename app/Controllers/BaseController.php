@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Libraries\AuditLogLibrary;
+use App\Libraries\TenantService;
 use CodeIgniter\Controller;
 use CodeIgniter\Database\BaseConnection;
 use CodeIgniter\HTTP\CLIRequest;
@@ -33,9 +34,38 @@ abstract class BaseController extends Controller
     {
         parent::initController($request, $response, $logger);
 
-        $this->db      = Database::connect();
         $this->session = session();
-        $this->audit   = new AuditLogLibrary();
+        $tenantDb      = (string) $this->session->get('tenant_db');
+        $uriPath       = trim((string) service('uri')->getPath(), '/');
+        $username      = strtolower((string) $this->session->get('username'));
+        $isCentralAdmin = ($tenantDb === '' && (string) $this->session->get('role') === 'admin');
+        $isAllowedPath  = in_array($uriPath, ['login', 'logout'], true) || str_starts_with($uriPath, 'tenants');
+
+        // 1. Global Maintenance Mode Guard (blocks all tenants & public pages, allows dev & central admin)
+        $maint = TenantService::getMaintenanceState();
+        if ($maint['enabled'] && $username !== 'dev' && ! $isCentralAdmin && ! $isAllowedPath) {
+            http_response_code(503);
+            echo view('errors/maintenance', ['maint' => $maint]);
+            exit;
+        }
+
+        // 2. Tenant Subscription Expiry Guard (blocks expired tenant users, allows dev)
+        $tenantExp = (string) $this->session->get('tenant_expired_at');
+        if ($tenantDb !== '' && $username !== 'dev' && $tenantExp !== '' && $tenantExp < date('Y-m-d') && ! $isAllowedPath) {
+            http_response_code(403);
+            echo view('errors/tenant_expired', [
+                'tenantName' => (string) $this->session->get('tenant_name'),
+                'expiredAt'  => $tenantExp,
+            ]);
+            exit;
+        }
+
+        if ($tenantDb !== '' && ! str_starts_with($uriPath, 'tenants')) {
+            TenantService::switchToDatabase($tenantDb);
+        }
+
+        $this->db    = Database::connect();
+        $this->audit = new AuditLogLibrary();
     }
 
     protected function branchId(): int

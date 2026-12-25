@@ -2,6 +2,8 @@
 
 namespace App\Controllers;
 
+use App\Libraries\BillingService;
+
 class QueueController extends BaseController
 {
     public function index()
@@ -280,6 +282,239 @@ class QueueController extends BaseController
         return view('antrian/print_ticket', [
             'clinicSetting' => $this->setting(),
             'visit'         => $visit,
+        ]);
+    }
+
+    public function publicCheck()
+    {
+        $branch   = $this->resolveDisplayBranch();
+        $branchId = (int) $branch['id'];
+        $setting  = clinic_setting($branchId);
+        $today    = date('Y-m-d');
+        $regQuery = trim((string) $this->request->getGet('reg'));
+
+        $myVisit = null;
+        $aheadCount = null;
+        if ($regQuery !== '') {
+            $myVisit = $this->db->table('visits v')
+                ->select('v.*, pol.name as poly_name, d.full_name as doctor_name')
+                ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
+                ->join('doctors d', 'd.id = v.doctor_id')
+                ->where('v.branch_id', $branchId)
+                ->where('v.visit_date', $today)
+                ->groupStart()
+                    ->where('v.no_registrasi', $regQuery)
+                    ->orWhere('v.queue_number', $regQuery)
+                ->groupEnd()
+                ->orderBy('v.id', 'DESC')
+                ->get()
+                ->getRowArray();
+
+            if ($myVisit && $myVisit['queue_status'] === 'menunggu') {
+                $aheadCount = $this->db->table('visits')
+                    ->where('branch_id', $branchId)
+                    ->where('polyclinic_id', (int) $myVisit['polyclinic_id'])
+                    ->where('visit_date', $today)
+                    ->where('queue_status', 'menunggu')
+                    ->where('id <', (int) $myVisit['id'])
+                    ->countAllResults();
+            }
+        }
+
+        $polis = $this->db->table('polyclinics')
+            ->where('branch_id', $branchId)
+            ->where('is_active', 1)
+            ->orderBy('name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $polySummary = [];
+        foreach ($polis as $pol) {
+            $calling = $this->db->table('visits')
+                ->select('queue_number, queue_status')
+                ->where('branch_id', $branchId)
+                ->where('polyclinic_id', (int) $pol['id'])
+                ->where('visit_date', $today)
+                ->whereIn('queue_status', ['dipanggil', 'diperiksa'])
+                ->orderBy('called_at', 'DESC')
+                ->orderBy('updated_at', 'DESC')
+                ->get()
+                ->getRowArray();
+
+            $waitingCount = $this->db->table('visits')
+                ->where('branch_id', $branchId)
+                ->where('polyclinic_id', (int) $pol['id'])
+                ->where('visit_date', $today)
+                ->where('queue_status', 'menunggu')
+                ->countAllResults();
+
+            $polySummary[] = [
+                'name'          => $pol['name'],
+                'current_queue' => $calling['queue_number'] ?? '-',
+                'current_state' => $calling['queue_status'] ?? 'belum_ada',
+                'waiting_count' => $waitingCount,
+            ];
+        }
+
+        return view('antrian/public_check', [
+            'clinicSetting' => $setting,
+            'branch'        => $branch,
+            'regQuery'      => $regQuery,
+            'myVisit'       => $myVisit,
+            'aheadCount'    => $aheadCount,
+            'polySummary'   => $polySummary,
+        ]);
+    }
+
+    public function kiosk()
+    {
+        $branch   = $this->resolveDisplayBranch();
+        $branchId = (int) $branch['id'];
+        $setting  = clinic_setting($branchId);
+
+        $polis = $this->db->table('polyclinics')
+            ->where('branch_id', $branchId)
+            ->where('is_active', 1)
+            ->where('specialist_type !=', 'igd')
+            ->orderBy('name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $doctors = $this->db->table('doctors')
+            ->where('branch_id', $branchId)
+            ->where('is_active', 1)
+            ->orderBy('full_name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('antrian/kiosk', [
+            'clinicSetting' => $setting,
+            'branch'        => $branch,
+            'polis'         => $polis,
+            'doctors'       => $doctors,
+        ]);
+    }
+
+    public function kioskLookup()
+    {
+        $q = trim((string) $this->request->getGet('q'));
+        if ($q === '') {
+            return $this->jsonError('Masukkan No. RM atau NIK.');
+        }
+
+        $patient = $this->db->table('patients')
+            ->where('is_active', 1)
+            ->groupStart()
+                ->where('no_rm', $q)
+                ->orWhere('nik', $q)
+                ->orWhere('no_bpjs', $q)
+            ->groupEnd()
+            ->get()
+            ->getRowArray();
+
+        if (! $patient) {
+            return $this->jsonError('Data pasien tidak ditemukan. Silakan ke loket pendaftaran untuk pasien baru.');
+        }
+
+        return $this->jsonSuccess('Pasien ditemukan.', [
+            'patient' => [
+                'id'        => (int) $patient['id'],
+                'no_rm'     => $patient['no_rm'],
+                'full_name' => $patient['full_name'],
+                'age'       => hitung_umur($patient['birth_date']),
+                'gender'    => $patient['gender'] === 'L' ? 'Laki-laki' : 'Perempuan',
+            ],
+        ]);
+    }
+
+    public function kioskRegister()
+    {
+        $branch   = $this->resolveDisplayBranch();
+        $branchId = (int) $branch['id'];
+        $today    = date('Y-m-d');
+        $now      = date('Y-m-d H:i:s');
+
+        $patientId    = (int) $this->request->getPost('patient_id');
+        $polyclinicId = (int) $this->request->getPost('polyclinic_id');
+        $doctorId     = (int) $this->request->getPost('doctor_id');
+        $guarantor    = (string) ($this->request->getPost('guarantor_type') ?: 'umum');
+
+        $patient = $this->db->table('patients')->where('id', $patientId)->get()->getRowArray();
+        $poly    = $this->db->table('polyclinics')->where('id', $polyclinicId)->where('branch_id', $branchId)->get()->getRowArray();
+        $doctor  = $this->db->table('doctors')->where('id', $doctorId)->where('branch_id', $branchId)->get()->getRowArray();
+
+        if (! $patient || ! $poly || ! $doctor) {
+            return $this->jsonError('Data pasien, poliklinik, atau dokter tidak valid.');
+        }
+
+        $this->db->transStart();
+
+        $regPrefix = 'REG-' . ($branch['code'] ?? 'PUSAT') . '-' . date('Ymd') . '-';
+        $lastVisit = $this->db->table('visits')->like('no_registrasi', $regPrefix, 'after')->orderBy('id', 'DESC')->get()->getRowArray();
+        $regSeq    = 1;
+        if ($lastVisit) {
+            $parts  = explode('-', $lastVisit['no_registrasi']);
+            $regSeq = ((int) end($parts)) + 1;
+        }
+        $noRegistrasi = $regPrefix . str_pad((string) $regSeq, 4, '0', STR_PAD_LEFT);
+
+        $lastQueue = $this->db->table('visits')
+            ->selectMax('queue_seq', 'max_seq')
+            ->where('branch_id', $branchId)
+            ->where('polyclinic_id', $polyclinicId)
+            ->where('visit_date', $today)
+            ->get()
+            ->getRowArray();
+        $queueSeq    = ((int) ($lastQueue['max_seq'] ?? 0)) + 1;
+        $queueNumber = ($poly['queue_prefix'] ?: 'A') . '-' . str_pad((string) $queueSeq, 3, '0', STR_PAD_LEFT);
+
+        $this->db->table('visits')->insert([
+            'branch_id'       => $branchId,
+            'no_registrasi'   => $noRegistrasi,
+            'patient_id'      => $patientId,
+            'polyclinic_id'   => $polyclinicId,
+            'doctor_id'       => $doctorId,
+            'visit_type'      => 'rawat_jalan',
+            'visit_date'      => $today,
+            'visit_datetime'  => $now,
+            'queue_seq'       => $queueSeq,
+            'queue_number'    => $queueNumber,
+            'queue_status'    => 'menunggu',
+            'guarantor_type'  => in_array($guarantor, ['umum', 'bpjs'], true) ? $guarantor : 'umum',
+            'chief_complaint' => 'Registrasi Mandiri (Kiosk)',
+            'payment_status'  => 'belum_bayar',
+            'created_at'      => $now,
+            'updated_at'      => $now,
+        ]);
+        $visitId = (int) $this->db->insertID();
+
+        $billing    = new BillingService();
+        $admService = $this->db->table('services')->where('branch_id', $branchId)->where('category', 'administrasi')->where('is_active', 1)->get()->getRowArray();
+        $billing->syncSourceItems($visitId, 'administrasi', 'visits', $visitId, [[
+            'item_code'    => $admService ? $admService['code'] : 'SRV-ADM',
+            'item_name'    => $admService ? $admService['name'] : 'Administrasi & Rekam Medis',
+            'qty'          => 1,
+            'unit_price'   => $admService ? (float) $admService['price'] : 15000.0,
+            'bpjs_covered' => 1,
+        ]]);
+
+        $consultFee = $doctor['consultation_fee'] !== null ? (float) $doctor['consultation_fee'] : (float) ($poly['consultation_fee'] ?? 0);
+        $billing->syncSourceItems($visitId, 'konsultasi', 'doctors', $doctorId, [[
+            'item_code'    => 'KONS-' . ($poly['code'] ?? 'POLI'),
+            'item_name'    => 'Konsultasi ' . $doctor['full_name'] . ' (' . $poly['name'] . ')',
+            'qty'          => 1,
+            'unit_price'   => $consultFee,
+            'bpjs_covered' => 1,
+        ]]);
+
+        $this->db->transComplete();
+
+        return $this->jsonSuccess('Nomor antrian berhasil diterbitkan!', [
+            'queue_number'  => $queueNumber,
+            'no_registrasi' => $noRegistrasi,
+            'poly_name'     => $poly['name'],
+            'doctor_name'   => $doctor['full_name'],
+            'check_url'     => base_url('antrian/cek?reg=' . urlencode($noRegistrasi)),
         ]);
     }
 }

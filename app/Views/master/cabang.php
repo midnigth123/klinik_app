@@ -9,9 +9,30 @@
                 <h6 class="mb-0 fw-bold"><i class="bi bi-sliders text-teal me-2"></i>Pengaturan Klinik (Cabang: <?= esc($activeBranch['code'] ?? 'PUSAT') ?>)</h6>
             </div>
             <div class="kl-card-body">
-                <form action="<?= base_url('master/cabang/settings') ?>" method="post">
+                <form action="<?= base_url('master/cabang/settings') ?>" method="post" enctype="multipart/form-data">
                     <?= csrf_field() ?>
                     <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label small fw-semibold">Logo Klinik (White-Label • PNG/JPG/SVG Maks 2 MB)</label>
+                            <div class="d-flex align-items-center gap-3 p-2 rounded border bg-light">
+                                <?php if (! empty($setting['logo_path'])): ?>
+                                    <img src="<?= base_url($setting['logo_path']) ?>" alt="Logo Klinik" style="height:46px;max-width:110px;object-fit:contain;background:#fff;padding:4px;border-radius:8px;border:1px solid #e2e8f0;">
+                                <?php else: ?>
+                                    <span class="rounded-3 bg-teal-soft text-teal d-inline-flex align-items-center justify-content-center" style="width:46px;height:46px;">
+                                        <i class="bi bi-hospital fs-4"></i>
+                                    </span>
+                                <?php endif; ?>
+                                <div class="flex-grow-1">
+                                    <input type="file" name="clinic_logo" class="form-control form-control-sm" accept=".png,.jpg,.jpeg,.webp,.svg">
+                                    <?php if (! empty($setting['logo_path'])): ?>
+                                        <div class="form-check mt-1">
+                                            <input class="form-check-input" type="checkbox" name="remove_logo" value="1" id="removeLogo">
+                                            <label class="form-check-label small text-danger" for="removeLogo">Hapus logo &amp; kembali ke ikon default</label>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
                         <div class="col-12">
                             <label class="form-label small fw-semibold">Nama Klinik</label>
                             <input type="text" name="clinic_name" class="form-control" value="<?= esc($setting['clinic_name'] ?? '') ?>" required>

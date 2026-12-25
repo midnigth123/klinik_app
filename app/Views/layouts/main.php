@@ -56,7 +56,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
     <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet">
 
     <!-- Custom Clinical Light Theme -->
-    <link href="<?= base_url('assets/css/klinik.css?v=9') ?>" rel="stylesheet">
+    <link href="<?= base_url('assets/css/klinik.css?v=12') ?>" rel="stylesheet">
     <?= $this->renderSection('styles') ?>
 </head>
 <body>
@@ -64,7 +64,11 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 <!-- Fixed Left Sidebar -->
 <aside class="kl-sidebar no-print">
     <a href="<?= base_url('dashboard') ?>" class="kl-sidebar-brand">
-        <span class="kl-brand-icon"><i class="bi bi-hospital"></i></span>
+        <?php if (! empty($clinicSetting['logo_path'])): ?>
+            <span class="kl-brand-icon" style="background:#ffffff;padding:4px;"><img src="<?= base_url($clinicSetting['logo_path']) ?>" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></span>
+        <?php else: ?>
+            <span class="kl-brand-icon"><i class="bi bi-hospital"></i></span>
+        <?php endif; ?>
         <div class="kl-brand-text">
             <div class="kl-brand-title text-truncate" style="max-width: 175px;"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik RME') ?></div>
             <div class="kl-brand-sub">RME &amp; SIMKLINIK v2.0</div>
@@ -75,7 +79,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         <?php if (can_menu('dashboard')): ?>
         <div class="kl-nav-section">Utama</div>
         <a href="<?= base_url('dashboard') ?>" class="kl-nav-link <?= $isActive('dashboard') ?>">
-            <i class="bi bi-grid-1x2-fill"></i><span class="kl-nav-text">Dashboard</span>
+            <i class="bi bi-grid-1x2-fill kl-ic-sky"></i><span class="kl-nav-text">Dashboard</span>
         </a>
         <?php endif; ?>
 
@@ -93,17 +97,17 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
            aria-expanded="<?= $isRajalOpen ? 'true' : 'false' ?>"
            class="kl-nav-link kl-nav-toggle <?= $isRajalOpen ? 'active' : '' ?>">
             <span class="kl-nav-left">
-                <i class="bi bi-hospital"></i><span class="kl-nav-text">Rawat Jalan</span>
+                <i class="bi bi-hospital kl-ic-teal"></i><span class="kl-nav-text">Rawat Jalan</span>
             </span>
             <i class="bi bi-chevron-down kl-nav-chevron"></i>
         </a>
         <div class="collapse <?= $isRajalOpen ? 'show' : '' ?>" id="submenuRajal">
             <div class="kl-submenu">
                 <?php if (can_menu('antrian_rj')): ?>
-                <a href="<?= base_url('antrian?type=rawat_jalan') ?>" class="kl-sub-link <?= ($uri === 'antrian' && $qType !== 'igd') ? 'active' : '' ?>"><i class="bi bi-people"></i>Pasien &amp; Antrian RJ</a>
+                <a href="<?= base_url('antrian?type=rawat_jalan') ?>" class="kl-sub-link <?= ($uri === 'antrian' && $qType !== 'igd') ? 'active' : '' ?>"><i class="bi bi-people kl-ic-teal"></i>Pasien &amp; Antrian RJ</a>
                 <?php endif; ?>
                 <?php if (can_menu('rme_rj')): ?>
-                <a href="<?= base_url('rme?type=rawat_jalan') ?>" class="kl-sub-link <?= ($uri === 'rme' && $qType !== 'igd') ? 'active' : '' ?>"><i class="bi bi-clipboard2-pulse"></i>RME Rawat Jalan</a>
+                <a href="<?= base_url('rme?type=rawat_jalan') ?>" class="kl-sub-link <?= ($uri === 'rme' && $qType !== 'igd') ? 'active' : '' ?>"><i class="bi bi-clipboard2-pulse kl-ic-cyan"></i>RME Rawat Jalan</a>
                 <?php endif; ?>
             </div>
         </div>
@@ -115,31 +119,43 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
            aria-expanded="<?= $isIgdOpen ? 'true' : 'false' ?>"
            class="kl-nav-link kl-nav-toggle <?= $isIgdOpen ? 'active' : '' ?>">
             <span class="kl-nav-left">
-                <i class="bi bi-heart-pulse-fill text-rose"></i><span class="kl-nav-text">IGD (Gawat Darurat)</span>
+                <i class="bi bi-heart-pulse-fill kl-ic-rose"></i><span class="kl-nav-text">IGD (Gawat Darurat)</span>
             </span>
             <i class="bi bi-chevron-down kl-nav-chevron"></i>
         </a>
         <div class="collapse <?= $isIgdOpen ? 'show' : '' ?>" id="submenuIgd">
             <div class="kl-submenu">
                 <?php if (can_menu('antrian_igd')): ?>
-                <a href="<?= base_url('antrian?type=igd') ?>" class="kl-sub-link <?= ($uri === 'antrian' && $qType === 'igd') ? 'active' : '' ?>"><i class="bi bi-exclamation-octagon"></i>Pasien &amp; Triase IGD</a>
+                <a href="<?= base_url('antrian?type=igd') ?>" class="kl-sub-link <?= ($uri === 'antrian' && $qType === 'igd') ? 'active' : '' ?>"><i class="bi bi-exclamation-octagon kl-ic-rose"></i>Pasien &amp; Triase IGD</a>
                 <?php endif; ?>
                 <?php if (can_menu('rme_igd')): ?>
-                <a href="<?= base_url('rme?type=igd') ?>" class="kl-sub-link <?= ($uri === 'rme' && $qType === 'igd') ? 'active' : '' ?>"><i class="bi bi-clipboard2-pulse"></i>RME IGD</a>
+                <a href="<?= base_url('rme?type=igd') ?>" class="kl-sub-link <?= ($uri === 'rme' && $qType === 'igd') ? 'active' : '' ?>"><i class="bi bi-clipboard2-pulse kl-ic-orange"></i>RME IGD</a>
                 <?php endif; ?>
             </div>
         </div>
         <?php endif; ?>
 
+        <?php if (can_any_menu(['registrasi', 'antrian_rj'])): ?>
+        <a href="<?= base_url('janji-temu') ?>" class="kl-nav-link <?= $isActive('janji-temu') ?>">
+            <i class="bi bi-calendar2-check kl-ic-emerald"></i><span class="kl-nav-text">Janji Temu &amp; WA</span>
+        </a>
+        <?php endif; ?>
+
         <?php if (can_menu('laboratorium')): ?>
         <a href="<?= base_url('laboratorium') ?>" class="kl-nav-link <?= $isActive('laboratorium') ?>">
-            <i class="bi bi-droplet-half"></i><span class="kl-nav-text">Order Laboratorium</span>
+            <i class="bi bi-droplet-half kl-ic-violet"></i><span class="kl-nav-text">Order Laboratorium</span>
         </a>
         <?php endif; ?>
 
         <?php if (can_menu('display_tv')): ?>
         <a href="<?= base_url('antrian/display') ?>" target="_blank" class="kl-nav-link">
-            <i class="bi bi-tv"></i><span class="kl-nav-text">Display Antrian TV</span>
+            <i class="bi bi-tv kl-ic-blue"></i><span class="kl-nav-text">Display Antrian TV</span>
+        </a>
+        <a href="<?= base_url('antrian/cek') ?>" target="_blank" class="kl-nav-link">
+            <i class="bi bi-qr-code-scan kl-ic-cyan"></i><span class="kl-nav-text">Cek Antrian Online</span>
+        </a>
+        <a href="<?= base_url('antrian/kiosk') ?>" target="_blank" class="kl-nav-link">
+            <i class="bi bi-tablet-landscape kl-ic-teal"></i><span class="kl-nav-text">Anjungan Kiosk</span>
         </a>
         <?php endif; ?>
 
@@ -156,35 +172,35 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
            aria-expanded="<?= $isFarmasiOpen ? 'true' : 'false' ?>"
            class="kl-nav-link kl-nav-toggle <?= $isFarmasiOpen ? 'active' : '' ?>">
             <span class="kl-nav-left">
-                <i class="bi bi-capsule"></i><span class="kl-nav-text">Farmasi &amp; Obat</span>
+                <i class="bi bi-capsule kl-ic-emerald"></i><span class="kl-nav-text">Farmasi &amp; Obat</span>
             </span>
             <i class="bi bi-chevron-down kl-nav-chevron"></i>
         </a>
         <div class="collapse <?= $isFarmasiOpen ? 'show' : '' ?>" id="submenuFarmasi">
             <div class="kl-submenu">
                 <?php if (can_menu('farmasi_resep')): ?>
-                <a href="<?= base_url('farmasi') ?>" class="kl-sub-link <?= $uri === 'farmasi' ? 'active' : '' ?>"><i class="bi bi-prescription2"></i>Antrian E-Resep</a>
+                <a href="<?= base_url('farmasi') ?>" class="kl-sub-link <?= $uri === 'farmasi' ? 'active' : '' ?>"><i class="bi bi-prescription2 kl-ic-emerald"></i>Antrian E-Resep</a>
                 <?php endif; ?>
                 <?php if (can_menu('farmasi_po')): ?>
-                <a href="<?= base_url('farmasi/po') ?>" class="kl-sub-link <?= $isActive('farmasi/po') ?>"><i class="bi bi-cart-plus"></i>Purchase Order (PO)</a>
+                <a href="<?= base_url('farmasi/po') ?>" class="kl-sub-link <?= $isActive('farmasi/po') ?>"><i class="bi bi-cart-plus kl-ic-sky"></i>Purchase Order (PO)</a>
                 <?php endif; ?>
                 <?php if (can_menu('farmasi_penerimaan')): ?>
-                <a href="<?= base_url('farmasi/penerimaan') ?>" class="kl-sub-link <?= $isActive('farmasi/penerimaan') ?>"><i class="bi bi-box-arrow-in-down"></i>Penerimaan (FEFO)</a>
+                <a href="<?= base_url('farmasi/penerimaan') ?>" class="kl-sub-link <?= $isActive('farmasi/penerimaan') ?>"><i class="bi bi-box-arrow-in-down kl-ic-teal"></i>Penerimaan (FEFO)</a>
                 <?php endif; ?>
                 <?php if (can_menu('farmasi_obat')): ?>
-                <a href="<?= base_url('master/obat') ?>" class="kl-sub-link <?= $isActive('master/obat') ?>"><i class="bi bi-box-seam"></i>Master &amp; Stok Obat</a>
+                <a href="<?= base_url('master/obat') ?>" class="kl-sub-link <?= $isActive('master/obat') ?>"><i class="bi bi-box-seam kl-ic-amber"></i>Master &amp; Stok Obat</a>
                 <?php endif; ?>
                 <?php if (can_menu('farmasi_kartu_stok')): ?>
-                <a href="<?= base_url('farmasi/kartu-stok') ?>" class="kl-sub-link <?= $isActive('farmasi/kartu-stok') ?>"><i class="bi bi-journal-check"></i>Kartu Stok &amp; ED</a>
+                <a href="<?= base_url('farmasi/kartu-stok') ?>" class="kl-sub-link <?= $isActive('farmasi/kartu-stok') ?>"><i class="bi bi-journal-check kl-ic-cyan"></i>Kartu Stok &amp; ED</a>
                 <?php endif; ?>
                 <?php if (can_menu('farmasi_opname')): ?>
-                <a href="<?= base_url('farmasi/opname') ?>" class="kl-sub-link <?= $isActive('farmasi/opname') ?>"><i class="bi bi-clipboard2-check"></i>Stock Opname</a>
+                <a href="<?= base_url('farmasi/opname') ?>" class="kl-sub-link <?= $isActive('farmasi/opname') ?>"><i class="bi bi-clipboard2-check kl-ic-indigo"></i>Stock Opname</a>
                 <?php endif; ?>
                 <?php if (can_menu('farmasi_retur')): ?>
-                <a href="<?= base_url('farmasi/retur') ?>" class="kl-sub-link <?= $isActive('farmasi/retur') ?>"><i class="bi bi-arrow-return-left"></i>Retur Obat</a>
+                <a href="<?= base_url('farmasi/retur') ?>" class="kl-sub-link <?= $isActive('farmasi/retur') ?>"><i class="bi bi-arrow-return-left kl-ic-rose"></i>Retur Obat</a>
                 <?php endif; ?>
                 <?php if (can_menu('farmasi_supplier')): ?>
-                <a href="<?= base_url('farmasi/supplier') ?>" class="kl-sub-link <?= $isActive('farmasi/supplier') ?>"><i class="bi bi-truck"></i>Supplier / PBF</a>
+                <a href="<?= base_url('farmasi/supplier') ?>" class="kl-sub-link <?= $isActive('farmasi/supplier') ?>"><i class="bi bi-truck kl-ic-orange"></i>Supplier / PBF</a>
                 <?php endif; ?>
             </div>
         </div>
@@ -192,13 +208,25 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 
         <?php if (can_menu('kasir')): ?>
         <a href="<?= base_url('kasir') ?>" class="kl-nav-link <?= $isActive('kasir') ?>">
-            <i class="bi bi-cash-coin"></i><span class="kl-nav-text">Pembayaran (Kasir)</span>
+            <i class="bi bi-cash-coin kl-ic-amber"></i><span class="kl-nav-text">Pembayaran (Kasir)</span>
         </a>
         <?php endif; ?>
 
         <?php if (can_menu('laporan')): ?>
         <a href="<?= base_url('laporan') ?>" class="kl-nav-link <?= $isActive('laporan') ?>">
-            <i class="bi bi-bar-chart-line"></i><span class="kl-nav-text">Laporan Klinik</span>
+            <i class="bi bi-bar-chart-line kl-ic-orange"></i><span class="kl-nav-text">Laporan Klinik</span>
+        </a>
+        <?php endif; ?>
+
+        <?php if (can_any_menu(['kasir', 'laporan', 'sistem_cabang'])): ?>
+        <a href="<?= base_url('keuangan-operasional') ?>" class="kl-nav-link <?= $isActive('keuangan-operasional') ?>">
+            <i class="bi bi-wallet2 kl-ic-pink"></i><span class="kl-nav-text">Keuangan &amp; Shift</span>
+        </a>
+        <?php endif; ?>
+
+        <?php if (can_any_menu(['farmasi_obat', 'master_klinik'])): ?>
+        <a href="<?= base_url('inventaris-medis') ?>" class="kl-nav-link <?= $isActive('inventaris-medis') ?>">
+            <i class="bi bi-tools kl-ic-violet"></i><span class="kl-nav-text">BMHP &amp; Alat Medis</span>
         </a>
         <?php endif; ?>
 
@@ -212,7 +240,13 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 
         <?php if (can_menu('master_pasien')): ?>
         <a href="<?= base_url('master/pasien') ?>" class="kl-nav-link <?= $isActive('master/pasien') ?>">
-            <i class="bi bi-person-vcard"></i><span class="kl-nav-text">Data Pasien</span>
+            <i class="bi bi-person-vcard kl-ic-cyan"></i><span class="kl-nav-text">Data Pasien</span>
+        </a>
+        <?php endif; ?>
+
+        <?php if (can_any_menu(['registrasi', 'kasir', 'master_klinik'])): ?>
+        <a href="<?= base_url('paket-perawatan') ?>" class="kl-nav-link <?= $isActive('paket-perawatan') ?>">
+            <i class="bi bi-award kl-ic-amber"></i><span class="kl-nav-text">Paket &amp; Membership</span>
         </a>
         <?php endif; ?>
 
@@ -221,17 +255,17 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
            aria-expanded="<?= $isMasterKlinikOpen ? 'true' : 'false' ?>"
            class="kl-nav-link kl-nav-toggle <?= $isMasterKlinikOpen ? 'active' : '' ?>">
             <span class="kl-nav-left">
-                <i class="bi bi-hospital"></i><span class="kl-nav-text">Master Klinik</span>
+                <i class="bi bi-hospital kl-ic-indigo"></i><span class="kl-nav-text">Master Klinik</span>
             </span>
             <i class="bi bi-chevron-down kl-nav-chevron"></i>
         </a>
         <div class="collapse <?= $isMasterKlinikOpen ? 'show' : '' ?>" id="submenuMasterKlinik">
             <div class="kl-submenu">
-                <a href="<?= base_url('master/poli') ?>" class="kl-sub-link <?= $isActive('master/poli') ?>"><i class="bi bi-building-add"></i>Poli / Spesialis</a>
-                <a href="<?= base_url('master/dokter') ?>" class="kl-sub-link <?= $isActive('master/dokter') ?>"><i class="bi bi-heart-pulse"></i>Dokter &amp; Jadwal</a>
-                <a href="<?= base_url('master/tindakan') ?>" class="kl-sub-link <?= $isActive('master/tindakan') ?>"><i class="bi bi-bandaid"></i>Tindakan &amp; Tarif</a>
-                <a href="<?= base_url('master/lab') ?>" class="kl-sub-link <?= $isActive('master/lab') ?>"><i class="bi bi-eyedropper"></i>Master Lab</a>
-                <a href="<?= base_url('master/icd') ?>" class="kl-sub-link <?= $isActive('master/icd') ?>"><i class="bi bi-journal-medical"></i>Master ICD-10 &amp; 9</a>
+                <a href="<?= base_url('master/poli') ?>" class="kl-sub-link <?= $isActive('master/poli') ?>"><i class="bi bi-building-add kl-ic-teal"></i>Poli / Spesialis</a>
+                <a href="<?= base_url('master/dokter') ?>" class="kl-sub-link <?= $isActive('master/dokter') ?>"><i class="bi bi-heart-pulse kl-ic-rose"></i>Dokter &amp; Jadwal</a>
+                <a href="<?= base_url('master/tindakan') ?>" class="kl-sub-link <?= $isActive('master/tindakan') ?>"><i class="bi bi-bandaid kl-ic-amber"></i>Tindakan &amp; Tarif</a>
+                <a href="<?= base_url('master/lab') ?>" class="kl-sub-link <?= $isActive('master/lab') ?>"><i class="bi bi-eyedropper kl-ic-violet"></i>Master Lab</a>
+                <a href="<?= base_url('master/icd') ?>" class="kl-sub-link <?= $isActive('master/icd') ?>"><i class="bi bi-journal-medical kl-ic-sky"></i>Master ICD-10 &amp; 9</a>
             </div>
         </div>
         <?php endif; ?>
@@ -241,47 +275,77 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
            aria-expanded="<?= $isSistemOpen ? 'true' : 'false' ?>"
            class="kl-nav-link kl-nav-toggle <?= $isSistemOpen ? 'active' : '' ?>">
             <span class="kl-nav-left">
-                <i class="bi bi-gear"></i><span class="kl-nav-text">Sistem &amp; RBAC</span>
+                <i class="bi bi-gear kl-ic-pink"></i><span class="kl-nav-text">Sistem &amp; RBAC</span>
             </span>
             <i class="bi bi-chevron-down kl-nav-chevron"></i>
         </a>
         <div class="collapse <?= $isSistemOpen ? 'show' : '' ?>" id="submenuSistem">
             <div class="kl-submenu">
                 <?php if (can_menu('sistem_cabang')): ?>
-                <a href="<?= base_url('master/cabang') ?>" class="kl-sub-link <?= $isActive('master/cabang') ?>"><i class="bi bi-diagram-3"></i>Cabang &amp; Pengaturan</a>
+                <a href="<?= base_url('master/cabang') ?>" class="kl-sub-link <?= $isActive('master/cabang') ?>"><i class="bi bi-diagram-3 kl-ic-teal"></i>Cabang &amp; Pengaturan</a>
+                <?php if ($role === 'admin' && (string) session()->get('tenant_db') === ''): ?>
+                <a href="<?= base_url('tenants') ?>" class="kl-sub-link <?= $isActive('tenants') ?>"><i class="bi bi-buildings kl-ic-amber"></i>Manajemen Tenant (SaaS)</a>
+                <?php endif; ?>
+                <a href="<?= base_url('bridging') ?>" class="kl-sub-link <?= $isActive('bridging') ?>"><i class="bi bi-cloud-check kl-ic-cyan"></i>Bridging SATUSEHAT &amp; BPJS</a>
                 <?php endif; ?>
                 <?php if (can_menu('sistem_users')): ?>
-                <a href="<?= base_url('master/users') ?>" class="kl-sub-link <?= $isActive('master/users') ?>"><i class="bi bi-shield-lock"></i>User &amp; RBAC</a>
+                <a href="<?= base_url('master/users') ?>" class="kl-sub-link <?= $isActive('master/users') ?>"><i class="bi bi-shield-lock kl-ic-amber"></i>User &amp; RBAC</a>
                 <?php endif; ?>
                 <?php if (can_menu('sistem_rbac')): ?>
-                <a href="<?= base_url('master/rbac') ?>" class="kl-sub-link <?= $isActive('master/rbac') ?>"><i class="bi bi-key"></i>Role Akses</a>
+                <a href="<?= base_url('master/rbac') ?>" class="kl-sub-link <?= $isActive('master/rbac') ?>"><i class="bi bi-key kl-ic-pink"></i>Role Akses</a>
                 <?php endif; ?>
                 <?php if (can_menu('audit_logs')): ?>
-                <a href="<?= base_url('audit-logs') ?>" class="kl-sub-link <?= $isActive('audit-logs') ?>"><i class="bi bi-journal-text"></i>Audit Log Sistem</a>
+                <a href="<?= base_url('audit-logs') ?>" class="kl-sub-link <?= $isActive('audit-logs') ?>"><i class="bi bi-journal-text kl-ic-sky"></i>Audit Log Sistem</a>
                 <?php endif; ?>
             </div>
         </div>
         <?php endif; ?>
     </nav>
+
+    <div class="kl-sidebar-footer">
+        <div class="d-flex align-items-center justify-content-between gap-2">
+            <div class="d-flex align-items-center gap-2 min-width-0">
+                <span class="kl-sidebar-status-dot"></span>
+                <div class="text-truncate" style="font-size:0.74rem;color:#cbd5e1;">
+                    <span class="fw-semibold text-white">Sistem Aktif</span>
+                    <span class="d-block text-truncate" style="font-size:0.68rem;color:#94a3b8;"><?= esc($activeBranch['name'] ?? 'Cabang Pusat') ?></span>
+                </div>
+            </div>
+            <span class="badge rounded-pill" style="background:rgba(20,184,166,0.18);color:#5eead4;border:1px solid rgba(94,234,212,0.25);font-size:0.66rem;">v2.0</span>
+        </div>
+    </div>
 </aside>
+
+<!-- Mobile Sidebar Backdrop -->
+<div class="kl-sidebar-backdrop no-print" id="klSidebarBackdrop"></div>
 
 <!-- Main Content -->
 <div class="kl-main">
     <!-- Topbar Ringkas -->
     <header class="kl-topbar no-print">
         <div class="d-flex align-items-center gap-3">
-            <button type="button" id="btnSidebarToggle" class="btn btn-light btn-sm border" title="Toggle Menu" style="width:36px;height:36px;">
+            <button type="button" id="btnSidebarToggle" class="kl-topbar-toggle" title="Toggle Menu">
                 <i class="bi bi-layout-sidebar-inset fs-6"></i>
             </button>
             <div>
                 <h6 class="mb-0 fw-bold text-dark" style="letter-spacing:-0.01em;"><?= esc($pageTitle ?? 'Dashboard') ?></h6>
                 <?php if (!empty($pageSubtitle)): ?>
-                    <small class="text-muted d-none d-md-inline" style="font-size:0.76rem;"><?= esc($pageSubtitle) ?></small>
+                    <small class="text-muted d-none d-md-inline" style="font-size:0.75rem;"><?= esc($pageSubtitle) ?></small>
                 <?php endif; ?>
             </div>
         </div>
 
         <div class="d-flex align-items-center gap-2">
+            <?php if ((string) session()->get('tenant_db') !== '' && $role === 'admin'): ?>
+                <a href="<?= base_url('tenants/exit') ?>" class="btn btn-outline-danger btn-sm px-2" title="Kembali ke Database Pusat">
+                    <i class="bi bi-box-arrow-left me-1"></i><span class="d-none d-xl-inline">Tenant: <?= esc(session()->get('tenant_code')) ?> (Pusat)</span>
+                </a>
+            <?php endif; ?>
+            <button type="button" id="btnQuickJump" class="kl-quick-jump-btn d-none d-lg-inline-flex" data-bs-toggle="modal" data-bs-target="#modalQuickJump" title="Cari Menu Cepat (Ctrl+K)">
+                <i class="bi bi-search text-teal"></i>
+                <span>Cari Menu...</span>
+                <kbd class="kl-kbd">Ctrl K</kbd>
+            </button>
             <!-- Cabang Aktif / Switcher -->
             <?php if ($role === 'admin' && count($branches ?? []) > 1): ?>
                 <form action="<?= base_url('switch-branch') ?>" method="post" class="d-inline">
@@ -320,6 +384,23 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
                 <?php endif; ?>
             <?php endif; ?>
 
+            <!-- Notifikasi Real-Time -->
+            <div class="dropdown">
+                <button type="button" id="btnNotifBell" class="kl-topbar-toggle position-relative" data-bs-toggle="dropdown" title="Notifikasi Klinik">
+                    <i class="bi bi-bell"></i>
+                    <span id="notifBadgeCount" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size:0.62rem;">0</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow border mt-1 p-0" style="width:310px;border-radius:14px;overflow:hidden;">
+                    <li class="px-3 py-2 bg-light border-bottom d-flex justify-content-between align-items-center">
+                        <span class="fw-bold small">Notifikasi Klinik</span>
+                        <span class="badge badge-teal" style="font-size:0.68rem;">Live</span>
+                    </li>
+                    <div id="notifDropdownList" style="max-height:280px;overflow-y:auto;">
+                        <li class="px-3 py-3 text-center text-muted small">Memuat notifikasi...</li>
+                    </div>
+                </ul>
+            </div>
+
             <!-- User Profile & Logout -->
             <div class="dropdown">
                 <button class="btn btn-white btn-sm border dropdown-toggle d-flex align-items-center gap-2 py-1 px-2" type="button" data-bs-toggle="dropdown" style="background:#ffffff;">
@@ -351,10 +432,76 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         </div>
     </header>
 
+    <?php $globalBroadcast = \App\Libraries\TenantService::getBroadcastState(); ?>
+    <?php if (! empty($globalBroadcast['enabled']) && $globalBroadcast['message'] !== ''): ?>
+        <div class="kl-broadcast-bar kl-broadcast-<?= esc($globalBroadcast['level'] ?? 'warning') ?> no-print">
+            <span class="kl-broadcast-badge">
+                <i class="bi bi-megaphone-fill me-1"></i>PENGUMUMAN
+            </span>
+            <div class="kl-broadcast-track">
+                <div class="kl-broadcast-text">
+                    <strong>INFO PUSAT :</strong> <?= esc($globalBroadcast['message']) ?>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- Page Content -->
     <main class="kl-content">
         <?= $this->renderSection('content') ?>
     </main>
+</div>
+
+<!-- Quick Jump Command Palette Modal -->
+<div class="modal fade no-print" id="modalQuickJump" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header py-3">
+                <div class="input-group">
+                    <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-teal"></i></span>
+                    <input type="text" id="quickJumpInput" class="form-control border-start-0 ps-0" placeholder="Ketik nama menu atau modul (mis: Antrian, Kasir, Obat, RME)..." autocomplete="off">
+                </div>
+            </div>
+            <div class="modal-body p-2" style="max-height:360px;overflow-y:auto;" id="quickJumpList">
+                <?php if (can_menu('dashboard')): ?>
+                    <a href="<?= base_url('dashboard') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-grid-1x2-fill kl-cmd-icon"></i><span class="fw-semibold">Dashboard Utama</span></span><small class="text-muted">Ringkasan</small></a>
+                <?php endif; ?>
+                <?php if (can_any_menu(['registrasi', 'antrian_rj'])): ?>
+                    <a href="<?= base_url('janji-temu') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-calendar2-check kl-cmd-icon"></i><span class="fw-semibold">Janji Temu &amp; Pengingat WA</span></span><small class="text-muted">Pelayanan</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('antrian_rj')): ?>
+                    <a href="<?= base_url('antrian?type=rawat_jalan') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-people kl-cmd-icon"></i><span class="fw-semibold">Pasien &amp; Antrian Rawat Jalan</span></span><small class="text-muted">Pelayanan</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('rme_rj')): ?>
+                    <a href="<?= base_url('rme?type=rawat_jalan') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-clipboard2-pulse kl-cmd-icon"></i><span class="fw-semibold">RME Rawat Jalan</span></span><small class="text-muted">Pelayanan</small></a>
+                <?php endif; ?>
+                <?php if ($isIgdEnabled && can_menu('antrian_igd')): ?>
+                    <a href="<?= base_url('antrian?type=igd') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-heart-pulse-fill kl-cmd-icon text-rose"></i><span class="fw-semibold">Pasien &amp; Triase IGD</span></span><small class="text-muted">IGD</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('laboratorium')): ?>
+                    <a href="<?= base_url('laboratorium') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-droplet-half kl-cmd-icon"></i><span class="fw-semibold">Order Laboratorium</span></span><small class="text-muted">Penunjang</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('farmasi_resep')): ?>
+                    <a href="<?= base_url('farmasi') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-prescription2 kl-cmd-icon"></i><span class="fw-semibold">Antrian E-Resep Farmasi</span></span><small class="text-muted">Farmasi</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('farmasi_obat')): ?>
+                    <a href="<?= base_url('master/obat') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-box-seam kl-cmd-icon"></i><span class="fw-semibold">Master &amp; Stok Obat</span></span><small class="text-muted">Farmasi</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('kasir')): ?>
+                    <a href="<?= base_url('kasir') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-cash-coin kl-cmd-icon"></i><span class="fw-semibold">Pembayaran (Kasir)</span></span><small class="text-muted">Kasir</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('laporan')): ?>
+                    <a href="<?= base_url('laporan') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-bar-chart-line kl-cmd-icon"></i><span class="fw-semibold">Laporan Klinik</span></span><small class="text-muted">Laporan</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('master_pasien')): ?>
+                    <a href="<?= base_url('master/pasien') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-person-vcard kl-cmd-icon"></i><span class="fw-semibold">Data Pasien</span></span><small class="text-muted">Master</small></a>
+                <?php endif; ?>
+                <?php if (can_menu('master_klinik')): ?>
+                    <a href="<?= base_url('master/dokter') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-heart-pulse kl-cmd-icon"></i><span class="fw-semibold">Dokter &amp; Jadwal</span></span><small class="text-muted">Master</small></a>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Scripts -->
@@ -364,7 +511,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="<?= base_url('assets/js/klinik.js?v=3') ?>"></script>
+<script src="<?= base_url('assets/js/klinik.js?v=5') ?>"></script>
 
 <script>
     <?php if (session()->getFlashdata('success')): ?>

@@ -92,7 +92,12 @@
     <div class="row mt-5 text-center">
         <div class="col-6">
             <?php if ($letter['letter_type'] === 'informed_consent'): ?>
-                <div class="mb-5">Pasien / Wali yang Menyatakan,</div>
+                <div class="mb-2">Pasien / Wali yang Menyatakan,</div>
+                <?php if (! empty($d['signature_data'])): ?>
+                    <div class="my-1"><img src="<?= esc($d['signature_data']) ?>" alt="Tanda Tangan" style="max-height:76px;max-width:190px;object-fit:contain;"></div>
+                <?php else: ?>
+                    <div class="mb-5"></div>
+                <?php endif; ?>
                 <div class="fw-bold text-decoration-underline"><?= esc($d['signer_name'] ?? $letter['patient_name']) ?></div>
             <?php endif; ?>
         </div>

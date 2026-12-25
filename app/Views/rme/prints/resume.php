@@ -28,10 +28,15 @@
 
 <div class="doc-sheet">
     <div class="kop d-flex justify-content-between align-items-start">
-        <div>
-            <h5 class="fw-bold mb-0 text-success"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></h5>
-            <div class="small text-muted"><?= esc($clinicSetting['clinic_address'] ?? '') ?></div>
-            <div class="small text-muted">Telp: <?= esc($clinicSetting['clinic_phone'] ?? '-') ?></div>
+        <div class="d-flex align-items-center gap-3">
+            <?php if (! empty($clinicSetting['logo_path'])): ?>
+                <img src="<?= base_url($clinicSetting['logo_path']) ?>" alt="Logo" style="height:52px;max-width:90px;object-fit:contain;">
+            <?php endif; ?>
+            <div>
+                <h5 class="fw-bold mb-0 text-success"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></h5>
+                <div class="small text-muted"><?= esc($clinicSetting['clinic_address'] ?? '') ?></div>
+                <div class="small text-muted">Telp: <?= esc($clinicSetting['clinic_phone'] ?? '-') ?></div>
+            </div>
         </div>
         <div class="text-end">
             <h6 class="fw-bold mb-0">RESUME MEDIS KUNJUNGAN</h6>

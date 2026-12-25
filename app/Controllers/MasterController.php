@@ -1057,6 +1057,27 @@ class MasterController extends BaseController
             'updated_at'          => date('Y-m-d H:i:s'),
         ];
 
+        // Ensure logo_path column exists in clinic_settings
+        if (! $this->db->fieldExists('logo_path', 'clinic_settings')) {
+            $this->db->query("ALTER TABLE `clinic_settings` ADD COLUMN `logo_path` VARCHAR(255) NULL AFTER `clinic_npwp`");
+        }
+
+        $logoFile = $this->request->getFile('clinic_logo');
+        if ($logoFile && $logoFile->isValid() && ! $logoFile->hasMoved()) {
+            $ext = strtolower($logoFile->getExtension());
+            if (in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'svg'], true) && $logoFile->getSizeByUnit('mb') <= 2) {
+                $logoDir = FCPATH . 'uploads/logos';
+                if (! is_dir($logoDir)) {
+                    mkdir($logoDir, 0775, true);
+                }
+                $newName = 'logo_branch_' . $branchId . '_' . time() . '.' . $ext;
+                $logoFile->move($logoDir, $newName);
+                $data['logo_path'] = 'uploads/logos/' . $newName;
+            }
+        } elseif ((int) $this->request->getPost('remove_logo') === 1) {
+            $data['logo_path'] = null;
+        }
+
         if ($old) {
             $this->db->table('clinic_settings')->where('branch_id', $branchId)->update($data);
         } else {

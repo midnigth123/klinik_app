@@ -33,7 +33,21 @@
         No. Reg: <?= esc($visit['no_registrasi']) ?><br>
         Tgl Kunjungan: <?= format_tgl_indo($visit['visit_date']) ?> &bull; <?= strtoupper(esc($visit['guarantor_type'])) ?>
     </div>
-    <div class="text-muted mt-2" style="font-size:10px;">Harap menunggu panggilan di ruang tunggu.</div>
+    <div class="mt-2 pt-2 border-top d-flex flex-column align-items-center">
+        <div id="ticketQrCode" class="mb-1"></div>
+        <div class="text-muted" style="font-size:10px;">Scan QR untuk cek sisa antrian di HP</div>
+    </div>
+    <div class="text-muted mt-1" style="font-size:10px;">Harap menunggu panggilan di ruang tunggu.</div>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+    new QRCode(document.getElementById('ticketQrCode'), {
+        text: <?= json_encode(base_url('antrian/cek?reg=' . urlencode($visit['no_registrasi']))) ?>,
+        width: 84,
+        height: 84,
+        colorDark: '#0f766e',
+        colorLight: '#ffffff'
+    });
+</script>
 </body>
 </html>

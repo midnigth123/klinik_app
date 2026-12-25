@@ -87,6 +87,7 @@
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#repKeuangan" type="button">Pendapatan &amp; Jasa</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#repFarmasi" type="button">Pemakaian Obat</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#repLab" type="button">Laboratorium</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#repJasaDokter" type="button"><i class="bi bi-person-badge me-1 text-teal"></i>Jasa Medis Dokter</button></li>
 </ul>
 
 <div class="tab-content">
@@ -257,6 +258,45 @@
                                 <td class="fw-semibold"><?= esc($ls['test_name']) ?></td>
                                 <td class="text-center tabular-nums fw-bold"><?= (int) $ls['total_tests'] ?></td>
                                 <td class="text-center pe-3 tabular-nums"><span class="badge <?= (int) $ls['abnormal_count'] > 0 ? 'badge-rose' : 'badge-emerald' ?>"><?= (int) $ls['abnormal_count'] ?></span></td>
+                            </tr>
+                        <?php endforeach; endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 6: JASA MEDIS DOKTER -->
+    <div class="tab-pane fade" id="repJasaDokter">
+        <div class="kl-card">
+            <div class="kl-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-person-badge text-teal me-2"></i>Rekap Jasa Medis Dokter (Tagihan Lunas / Klaim BPJS)</h6>
+                <span class="badge badge-teal">Konsultasi &amp; Tindakan</span>
+            </div>
+            <div class="kl-card-body p-0">
+                <table class="table table-hover align-middle mb-0 small">
+                    <thead>
+                        <tr>
+                            <th class="ps-3">Dokter</th>
+                            <th>Poliklinik</th>
+                            <th class="text-center">Kunjungan</th>
+                            <th class="text-end">Total Konsultasi</th>
+                            <th class="text-end">Total Tindakan</th>
+                            <th class="text-end pe-3">Total Jasa Bruto</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php if (empty($docFeeRows)): ?>
+                            <tr><td colspan="6" class="text-center text-muted py-4">Belum ada transaksi jasa medis dokter yang lunas pada periode ini.</td></tr>
+                        <?php else: foreach ($docFeeRows as $df): ?>
+                            <?php $grand = (float) $df['total_konsul'] + (float) $df['total_tindakan']; ?>
+                            <tr>
+                                <td class="ps-3 fw-semibold"><?= esc($df['doctor_name']) ?></td>
+                                <td><?= esc($df['poly_name']) ?></td>
+                                <td class="text-center tabular-nums fw-bold"><?= (int) $df['total_visits'] ?></td>
+                                <td class="text-end tabular-nums"><?= format_rupiah($df['total_konsul']) ?></td>
+                                <td class="text-end tabular-nums"><?= format_rupiah($df['total_tindakan']) ?></td>
+                                <td class="text-end pe-3 tabular-nums fw-bold text-emerald"><?= format_rupiah($grand) ?></td>
                             </tr>
                         <?php endforeach; endif; ?>
                     </tbody>

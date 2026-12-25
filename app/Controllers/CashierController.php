@@ -98,19 +98,31 @@ class CashierController extends BaseController
             ->get()
             ->getResultArray();
 
+        $this->ensureInstallmentsTable();
+        $installments = $this->db->table('invoice_installments')
+            ->where('invoice_id', $invoiceId)
+            ->orderBy('id', 'ASC')
+            ->get()
+            ->getResultArray();
+        $totalInstallmentsPaid = array_sum(array_map(static fn ($r) => (float) $r['amount'], $installments));
+
         if ($isModal) {
             return view('kasir/_detail_content', [
-                'invoice' => $invoice,
-                'items'   => $items,
-                'isModal' => true,
+                'invoice'               => $invoice,
+                'items'                 => $items,
+                'installments'          => $installments,
+                'totalInstallmentsPaid' => $totalInstallmentsPaid,
+                'isModal'               => true,
             ]);
         }
 
         return view('kasir/detail', $this->sharedViewData([
-            'pageTitle'    => 'Detail Tagihan — ' . $invoice['invoice_no'],
-            'pageSubtitle' => $invoice['patient_name'] . ' (' . $invoice['no_rm'] . ')',
-            'invoice'      => $invoice,
-            'items'        => $items,
+            'pageTitle'             => 'Detail Tagihan — ' . $invoice['invoice_no'],
+            'pageSubtitle'          => $invoice['patient_name'] . ' (' . $invoice['no_rm'] . ')',
+            'invoice'               => $invoice,
+            'items'                 => $items,
+            'installments'          => $installments,
+            'totalInstallmentsPaid' => $totalInstallmentsPaid,
         ]));
     }
 
@@ -182,21 +194,31 @@ class CashierController extends BaseController
         $recalc = (new BillingService())->recalculateInvoice($invoiceId);
         $payable = (float) ($recalc['patient_payable_total'] ?? 0);
 
-        if ($invoice['guarantor_type'] === 'bpjs' && $payable <= 0) {
+        $this->ensureInstallmentsTable();
+        $dpRow = $this->db->table('invoice_installments')
+            ->selectSum('amount', 'total_dp')
+            ->where('invoice_id', $invoiceId)
+            ->get()
+            ->getRowArray();
+        $alreadyPaid = (float) ($dpRow['total_dp'] ?? 0);
+        $remainingPayable = max(0.0, $payable - $alreadyPaid);
+
+        if ($invoice['guarantor_type'] === 'bpjs' && $remainingPayable <= 0) {
             $newStatus    = 'klaim_bpjs';
-            $paidAmount   = 0.0;
+            $paidAmount   = $alreadyPaid;
             $changeAmount = 0.0;
             $paymentMethod = 'bpjs_klaim';
         } else {
-            if ($paidAmount < $payable) {
+            if ($paidAmount < $remainingPayable) {
                 $this->db->transRollback();
-                $errMsg = 'Nominal pembayaran (' . format_rupiah($paidAmount) . ') kurang dari tagihan pasien (' . format_rupiah($payable) . ').';
+                $errMsg = 'Nominal pembayaran (' . format_rupiah($paidAmount) . ') kurang dari sisa tagihan (' . format_rupiah($remainingPayable) . '). Gunakan fitur Cicilan / DP untuk bayar bertahap.';
                 if ($isAjax) {
                     return $this->response->setStatusCode(422)->setJSON(['ok' => false, 'message' => $errMsg]);
                 }
                 return redirect()->back()->with('error', $errMsg);
             }
-            $changeAmount = max(0.0, $paidAmount - $payable);
+            $changeAmount = max(0.0, $paidAmount - $remainingPayable);
+            $paidAmount   = $alreadyPaid + $paidAmount;
             $newStatus    = ($invoice['guarantor_type'] === 'bpjs' && $this->request->getPost('settle_as') === 'klaim_bpjs')
                 ? 'klaim_bpjs'
                 : 'lunas';
@@ -352,6 +374,99 @@ class CashierController extends BaseController
             return $this->response->setJSON(['ok' => true, 'message' => 'Item biaya tambahan dihapus.']);
         }
         return redirect()->to('/kasir/detail/' . $invoiceId)->with('success', 'Item biaya tambahan dihapus.');
+    }
+
+    private function ensureInstallmentsTable(): void
+    {
+        if (! $this->db->tableExists('invoice_installments')) {
+            $this->db->query("CREATE TABLE IF NOT EXISTS `invoice_installments` (
+                `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `branch_id` INT UNSIGNED NOT NULL DEFAULT 1,
+                `invoice_id` BIGINT UNSIGNED NOT NULL,
+                `amount` DECIMAL(15,2) NOT NULL DEFAULT 0,
+                `payment_method` VARCHAR(30) NOT NULL DEFAULT 'tunai',
+                `payment_reference` VARCHAR(100) NULL,
+                `notes` TEXT NULL,
+                `cashier_id` INT UNSIGNED NULL,
+                `cashier_name` VARCHAR(120) NULL,
+                `paid_at` DATETIME NULL,
+                `created_at` DATETIME NULL,
+                PRIMARY KEY (`id`),
+                KEY `idx_invoice_id` (`invoice_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+        }
+    }
+
+    public function addInstallment(int $invoiceId)
+    {
+        $this->ensureInstallmentsTable();
+        $branchId = $this->branchId();
+        $invoice  = $this->db->table('invoices')->where('id', $invoiceId)->where('branch_id', $branchId)->get()->getRowArray();
+
+        if (! $invoice) {
+            return $this->jsonError('Tagihan tidak ditemukan.', 404);
+        }
+        if (in_array($invoice['status'], ['lunas', 'klaim_bpjs'], true)) {
+            return $this->jsonError('Tagihan ini sudah lunas.');
+        }
+
+        $amount = max(0.0, (float) $this->request->getPost('amount'));
+        if ($amount <= 0) {
+            return $this->jsonError('Nominal cicilan / DP harus lebih dari 0.');
+        }
+
+        $method = (string) ($this->request->getPost('payment_method') ?: 'tunai');
+        $notes  = trim((string) $this->request->getPost('notes')) ?: 'Pembayaran DP / Cicilan';
+        $now    = date('Y-m-d H:i:s');
+
+        $this->db->transStart();
+        $this->db->table('invoice_installments')->insert([
+            'branch_id'      => $branchId,
+            'invoice_id'     => $invoiceId,
+            'amount'         => $amount,
+            'payment_method' => $method,
+            'notes'          => $notes,
+            'cashier_id'     => (int) $this->session->get('user_id'),
+            'cashier_name'   => (string) $this->session->get('full_name'),
+            'paid_at'        => $now,
+            'created_at'     => $now,
+        ]);
+
+        $dpRow = $this->db->table('invoice_installments')
+            ->selectSum('amount', 'total_dp')
+            ->where('invoice_id', $invoiceId)
+            ->get()
+            ->getRowArray();
+        $totalPaid = (float) ($dpRow['total_dp'] ?? 0);
+        $payable   = (float) $invoice['patient_payable_total'];
+
+        $updateInv = [
+            'paid_amount' => $totalPaid,
+            'updated_at'  => $now,
+        ];
+        if ($totalPaid >= $payable && $payable > 0) {
+            $updateInv['status']         = 'lunas';
+            $updateInv['payment_method'] = $method;
+            $updateInv['change_amount']  = max(0.0, $totalPaid - $payable);
+            $updateInv['paid_at']        = $now;
+            $updateInv['cashier_id']     = (int) $this->session->get('user_id');
+
+            $this->db->table('visits')->where('id', $invoice['visit_id'])->update([
+                'payment_status' => 'lunas',
+                'updated_at'     => $now,
+            ]);
+        }
+
+        $this->db->table('invoices')->where('id', $invoiceId)->update($updateInv);
+        $this->db->transComplete();
+
+        $this->audit->log('INSTALLMENT', 'invoices', $invoiceId, 'Catat DP/Cicilan ' . format_rupiah($amount));
+
+        $msg = ($totalPaid >= $payable && $payable > 0)
+            ? 'Cicilan dicatat & tagihan kini LUNAS!'
+            : 'DP / Cicilan ' . format_rupiah($amount) . ' berhasil dicatat.';
+
+        return $this->jsonSuccess($msg);
     }
 
     public function voidPayment(int $invoiceId)

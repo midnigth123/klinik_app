@@ -20,7 +20,7 @@ $greeting = $hour < 11 ? 'Selamat Pagi' : ($hour < 15 ? 'Selamat Siang' : ($hour
                 Pantau kunjungan pasien, antrian poliklinik<?= $isIgd ? ' &amp; IGD' : '' ?>, status E-Resep farmasi, dan transaksi kasir secara real-time.
             </p>
         </div>
-        <div class="d-flex flex-wrap gap-2">
+        <div class="d-flex flex-wrap gap-2 position-relative" style="z-index:1;">
             <?php if (can_menu('registrasi')): ?>
                 <a href="<?= base_url('antrian?type=rawat_jalan&register=1') ?>" class="btn btn-teal">
                     <i class="bi bi-person-plus me-1"></i>Registrasi Pasien
@@ -91,28 +91,31 @@ $greeting = $hour < 11 ? 'Selamat Pagi' : ($hour < 15 ? 'Selamat Siang' : ($hour
 <!-- Quick Shortcuts -->
 <div class="kl-card mb-4">
     <div class="kl-card-body py-3">
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
             <div class="fw-bold text-dark small d-flex align-items-center gap-2">
-                <span class="rounded-circle bg-amber-soft text-amber d-inline-flex align-items-center justify-content-center" style="width:28px;height:28px;">
+                <span class="rounded-3 bg-amber-soft text-amber d-inline-flex align-items-center justify-content-center" style="width:32px;height:32px;">
                     <i class="bi bi-lightning-charge-fill"></i>
                 </span>
-                <span>Akses Cepat Alur Pelayanan Klinik</span>
+                <div>
+                    <div class="fw-bold text-dark">Akses Cepat Alur Pelayanan</div>
+                    <small class="text-muted fw-normal" style="font-size:0.74rem;">Tekan <kbd class="kl-kbd">Ctrl K</kbd> kapan saja untuk lompat ke menu</small>
+                </div>
             </div>
             <div class="d-flex flex-wrap gap-2">
                 <?php if (can_menu('registrasi')): ?>
-                    <a href="<?= base_url('antrian?type=rawat_jalan&register=1') ?>" class="kl-shortcut-pill"><i class="bi bi-person-plus text-teal"></i>1. Registrasi</a>
+                    <a href="<?= base_url('antrian?type=rawat_jalan&register=1') ?>" class="kl-shortcut-pill"><span class="badge rounded-pill bg-teal-soft text-teal">1</span><i class="bi bi-person-plus text-teal"></i>Registrasi</a>
                 <?php endif; ?>
                 <?php if (can_any_menu(['antrian_rj', 'antrian_igd'])): ?>
-                    <a href="<?= base_url('antrian') ?>" class="kl-shortcut-pill"><i class="bi bi-megaphone text-amber"></i>2. Antrian Poli</a>
+                    <a href="<?= base_url('antrian') ?>" class="kl-shortcut-pill"><span class="badge rounded-pill bg-amber-soft text-amber">2</span><i class="bi bi-megaphone text-amber"></i>Antrian Poli</a>
                 <?php endif; ?>
                 <?php if (can_any_menu(['rme_rj', 'rme_igd'])): ?>
-                    <a href="<?= base_url('rme') ?>" class="kl-shortcut-pill"><i class="bi bi-clipboard2-pulse text-primary"></i>3. Workspace RME</a>
+                    <a href="<?= base_url('rme') ?>" class="kl-shortcut-pill"><span class="badge rounded-pill bg-primary-subtle text-primary">3</span><i class="bi bi-clipboard2-pulse text-primary"></i>Workspace RME</a>
                 <?php endif; ?>
                 <?php if (can_menu('farmasi_resep')): ?>
-                    <a href="<?= base_url('farmasi') ?>" class="kl-shortcut-pill"><i class="bi bi-capsule text-emerald"></i>4. Farmasi FEFO</a>
+                    <a href="<?= base_url('farmasi') ?>" class="kl-shortcut-pill"><span class="badge rounded-pill bg-emerald-soft text-emerald">4</span><i class="bi bi-capsule text-emerald"></i>Farmasi FEFO</a>
                 <?php endif; ?>
                 <?php if (can_menu('kasir')): ?>
-                    <a href="<?= base_url('kasir') ?>" class="kl-shortcut-pill"><i class="bi bi-cash-coin text-dark"></i>5. Kasir &amp; Kwitansi</a>
+                    <a href="<?= base_url('kasir') ?>" class="kl-shortcut-pill"><span class="badge rounded-pill bg-light text-dark border">5</span><i class="bi bi-cash-coin text-dark"></i>Kasir &amp; Kwitansi</a>
                 <?php endif; ?>
             </div>
         </div>
@@ -227,4 +230,91 @@ $greeting = $hour < 11 ? 'Selamat Pagi' : ($hour < 15 ? 'Selamat Siang' : ($hour
         </div>
     </div>
 </div>
+
+<!-- Grafik Analitik Kunjungan 7 Hari -->
+<div class="row g-3 mt-1">
+    <div class="col-lg-8">
+        <div class="kl-card">
+            <div class="kl-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-graph-up-arrow text-teal me-2"></i>Tren Kunjungan 7 Hari Terakhir</h6>
+                <span class="badge badge-teal">Live Analytics</span>
+            </div>
+            <div class="kl-card-body">
+                <div style="height:240px;">
+                    <canvas id="chartVisits7Days"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="kl-card h-100">
+            <div class="kl-card-header">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-pie-chart-fill text-teal me-2"></i>Komposisi Kunjungan Hari Ini</h6>
+            </div>
+            <div class="kl-card-body d-flex align-items-center justify-content-center">
+                <div style="height:220px;width:100%;">
+                    <canvas id="chartGuarantorToday"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<?= $this->endSection() ?>
+
+<?= $this->section('scripts') ?>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+$(function () {
+    const ctxTrend = document.getElementById('chartVisits7Days');
+    if (ctxTrend) {
+        new Chart(ctxTrend, {
+            type: 'line',
+            data: {
+                labels: <?= json_encode($trendLabels ?? []) ?>,
+                datasets: [{
+                    label: 'Jumlah Kunjungan',
+                    data: <?= json_encode($trendValues ?? []) ?>,
+                    borderColor: '#0d9488',
+                    backgroundColor: 'rgba(13, 148, 136, 0.12)',
+                    borderWidth: 2.5,
+                    tension: 0.35,
+                    fill: true,
+                    pointBackgroundColor: '#0f766e',
+                    pointRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, ticks: { precision: 0 } },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+    }
+
+    const ctxPie = document.getElementById('chartGuarantorToday');
+    if (ctxPie) {
+        new Chart(ctxPie, {
+            type: 'doughnut',
+            data: {
+                labels: ['RJ Umum', 'RJ BPJS'<?= $isIgd ? ", 'IGD'" : '' ?>],
+                datasets: [{
+                    data: [<?= (int) $rjUmumCount ?>, <?= (int) $rjBpjsCount ?><?= $isIgd ? ', ' . (int) $igdCount : '' ?>],
+                    backgroundColor: ['#0d9488', '#38bdf8'<?= $isIgd ? ", '#fb7185'" : '' ?>],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '66%',
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+    }
+});
+</script>
 <?= $this->endSection() ?>

@@ -12,13 +12,20 @@ $routes->get('login', 'AuthController::login');
 $routes->post('login', 'AuthController::attemptLogin');
 $routes->get('logout', 'AuthController::logout');
 
-// Public Waiting Room TV Display (can be opened on dedicated TV monitor)
+// Public Waiting Room TV Display, Mobile Queue Checker, Self Check-In Kiosk & Health Check
+$routes->get('health', 'TenantController::healthCheck');
+$routes->get('status', 'TenantController::nocStatus');
 $routes->get('antrian/display', 'QueueController::display');
 $routes->get('antrian/display-data', 'QueueController::displayData');
+$routes->get('antrian/cek', 'QueueController::publicCheck');
+$routes->get('antrian/kiosk', 'QueueController::kiosk');
+$routes->get('antrian/kiosk/lookup', 'QueueController::kioskLookup');
+$routes->post('antrian/kiosk/register', 'QueueController::kioskRegister');
 
 // Authenticated Routes
 $routes->group('', ['filter' => 'auth'], static function ($routes) {
     $routes->get('dashboard', 'DashboardController::index');
+    $routes->get('notifications/poll', 'NotificationController::poll');
     $routes->get('profil', 'AuthController::profile');
     $routes->post('profil/password', 'AuthController::updatePassword');
     $routes->post('switch-branch', 'AuthController::switchBranch', ['filter' => 'role:admin']);
@@ -30,6 +37,15 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->get('search-patient', 'RegistrationController::searchPatient');
         $routes->post('quick-patient', 'RegistrationController::storeQuickPatient');
         $routes->post('store', 'RegistrationController::store');
+    });
+
+    // Janji Temu & Pengingat WhatsApp
+    $routes->group('janji-temu', ['filter' => 'role:perm.registrasi,perm.antrian_rj'], static function ($routes) {
+        $routes->get('/', 'AppointmentController::index');
+        $routes->post('store', 'AppointmentController::store');
+        $routes->post('status/(:num)', 'AppointmentController::updateStatus/$1');
+        $routes->post('wa-reminded/(:num)', 'AppointmentController::markWaReminded/$1');
+        $routes->post('checkin/(:num)', 'AppointmentController::checkin/$1');
     });
 
     // Antrian Poli & IGD
@@ -56,6 +72,9 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->get('visit/(:num)/resume', 'RmeController::resume/$1');
         $routes->post('visit/(:num)/letter', 'RmeController::storeLetter/$1');
         $routes->get('letter/(:num)/print', 'RmeController::printLetter/$1');
+        $routes->post('visit/(:num)/media', 'RmeController::uploadMedia/$1');
+        $routes->get('media/(:num)', 'RmeController::viewMedia/$1');
+        $routes->post('media/delete/(:num)', 'RmeController::deleteMedia/$1');
     });
 
     // Laboratorium
@@ -103,11 +122,69 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('add-item/(:num)', 'CashierController::addItem/$1');
         $routes->post('delete-item/(:num)/(:num)', 'CashierController::deleteItem/$1/$2');
         $routes->post('pay/(:num)', 'CashierController::pay/$1');
+        $routes->post('installment/(:num)', 'CashierController::addInstallment/$1');
         $routes->post('void/(:num)', 'CashierController::voidPayment/$1');
         $routes->get('kwitansi/(:num)', 'CashierController::receipt/$1');
         $routes->post('shift/open', 'CashierController::openShift');
         $routes->post('shift/close/(:num)', 'CashierController::closeShift/$1');
         $routes->get('shift/print/(:num)', 'CashierController::shiftPrint/$1');
+    });
+
+    // Inventaris BMHP, Alkes & Kalibrasi Alat Medis
+    $routes->group('inventaris-medis', ['filter' => 'role:perm.farmasi_obat,perm.master_klinik'], static function ($routes) {
+        $routes->get('/', 'MedicalAssetController::index');
+        $routes->post('bmhp/store', 'MedicalAssetController::storeConsumable');
+        $routes->post('bmhp/adjust/(:num)', 'MedicalAssetController::adjustConsumable/$1');
+        $routes->post('asset/store', 'MedicalAssetController::storeAsset');
+        $routes->post('asset/service/(:num)', 'MedicalAssetController::updateAssetService/$1');
+    });
+
+    // Manajemen Tenant Multi-Database (Central Admin Only)
+    $routes->group('tenants', ['filter' => 'role:admin'], static function ($routes) {
+        $routes->get('/', 'TenantController::index');
+        $routes->post('store', 'TenantController::store');
+        $routes->post('sync-all', 'TenantController::syncAll');
+        $routes->post('toggle/(:num)', 'TenantController::toggleStatus/$1');
+        $routes->post('enter/(:num)', 'TenantController::enterTenant/$1');
+        $routes->get('exit', 'TenantController::exitTenant');
+        $routes->post('subscription/(:num)', 'TenantController::updateSubscription/$1');
+        $routes->post('maintenance', 'TenantController::toggleMaintenance');
+        $routes->post('broadcast', 'TenantController::saveBroadcast');
+        $routes->post('plans/store', 'TenantController::storePlan');
+        $routes->post('plans/delete/(:num)', 'TenantController::deletePlan/$1');
+        $routes->post('telegram/save', 'TenantController::saveTelegram');
+        $routes->post('telegram/test', 'TenantController::testTelegram');
+        $routes->post('sync-dev', 'TenantController::syncDevOnly');
+        $routes->get('backup/(:num)', 'TenantController::backupTenant/$1');
+    });
+
+    // Bridging SATUSEHAT & BPJS PCare
+    $routes->group('bridging', ['filter' => 'role:perm.sistem_cabang'], static function ($routes) {
+        $routes->get('/', 'BridgingController::index');
+        $routes->post('satusehat/save', 'BridgingController::saveSatuSehat');
+        $routes->post('satusehat/test', 'BridgingController::testSatuSehat');
+        $routes->post('satusehat/push/(:num)', 'BridgingController::pushSatuSehat/$1');
+        $routes->post('bpjs/save', 'BridgingController::saveBpjs');
+        $routes->post('bpjs/test', 'BridgingController::testBpjs');
+        $routes->post('bpjs/peserta', 'BridgingController::checkBpjsPeserta');
+        $routes->post('bpjs/push/(:num)', 'BridgingController::pushBpjs/$1');
+    });
+
+    // Paket Perawatan & Membership Pasien
+    $routes->group('paket-perawatan', ['filter' => 'role:perm.registrasi,perm.kasir,perm.master_klinik'], static function ($routes) {
+        $routes->get('/', 'PackageController::index');
+        $routes->post('store', 'PackageController::storePackage');
+        $routes->post('assign', 'PackageController::assignToPatient');
+        $routes->post('use-session/(:num)', 'PackageController::useSession/$1');
+    });
+
+    // Keuangan Operasional, Shift Staf & Komisi Asisten
+    $routes->group('keuangan-operasional', ['filter' => 'role:perm.kasir,perm.laporan,perm.sistem_cabang'], static function ($routes) {
+        $routes->get('/', 'FinanceOpsController::index');
+        $routes->post('expense/store', 'FinanceOpsController::storeExpense');
+        $routes->post('expense/delete/(:num)', 'FinanceOpsController::deleteExpense/$1');
+        $routes->post('shift/store', 'FinanceOpsController::storeShift');
+        $routes->post('commission/store', 'FinanceOpsController::storeCommission');
     });
 
     // Master Data Pasien

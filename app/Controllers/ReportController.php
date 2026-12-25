@@ -172,6 +172,25 @@ class ReportController extends BaseController
             ->get()
             ->getResultArray();
 
+        // 6. Doctor Medical Fees (Jasa Medis Dokter: Konsultasi + Tindakan)
+        $docFeeRows = $this->db->table('invoice_items ii')
+            ->select('d.id as doctor_id, d.full_name as doctor_name, pol.name as poly_name, COUNT(DISTINCT v.id) as total_visits,
+                SUM(CASE WHEN ii.item_type = "konsultasi" THEN ii.subtotal ELSE 0 END) as total_konsul,
+                SUM(CASE WHEN ii.item_type = "tindakan" THEN ii.subtotal ELSE 0 END) as total_tindakan')
+            ->join('invoices inv', 'inv.id = ii.invoice_id')
+            ->join('visits v', 'v.id = inv.visit_id')
+            ->join('doctors d', 'd.id = v.doctor_id')
+            ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
+            ->where('inv.branch_id', $branchId)
+            ->where('v.visit_date >=', $dateFrom)
+            ->where('v.visit_date <=', $dateTo)
+            ->whereIn('inv.status', ['lunas', 'klaim_bpjs'])
+            ->whereIn('ii.item_type', ['konsultasi', 'tindakan'])
+            ->groupBy('d.id, d.full_name, pol.name')
+            ->orderBy('total_tindakan', 'DESC')
+            ->get()
+            ->getResultArray();
+
         return compact(
             'visits',
             'visitSummary',
@@ -184,7 +203,8 @@ class ReportController extends BaseController
             'revByCategory',
             'topMedicines',
             'stockAssetRow',
-            'labSummary'
+            'labSummary',
+            'docFeeRows'
         );
     }
 

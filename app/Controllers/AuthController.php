@@ -2,12 +2,21 @@
 
 namespace App\Controllers;
 
+use App\Libraries\TenantService;
+
 class AuthController extends BaseController
 {
     public function login()
     {
         if ($this->session->get('is_logged_in')) {
-            return redirect()->to('/dashboard');
+            $maint = TenantService::getMaintenanceState();
+            $isCentralAdmin = ((string) $this->session->get('tenant_db') === '' && (string) $this->session->get('role') === 'admin');
+            $isDev = strtolower((string) $this->session->get('username')) === 'dev';
+            if ($maint['enabled'] && ! $isDev && ! $isCentralAdmin) {
+                $this->session->destroy();
+            } else {
+                return redirect()->to('/dashboard');
+            }
         }
 
         $setting = clinic_setting();
@@ -16,11 +25,45 @@ class AuthController extends BaseController
 
     public function attemptLogin()
     {
-        $identity = trim((string) $this->request->getPost('identity'));
-        $password = (string) $this->request->getPost('password');
+        $tenantCode = strtolower(trim((string) $this->request->getPost('tenant_code')));
+        $identity   = trim((string) $this->request->getPost('identity'));
+        $password   = (string) $this->request->getPost('password');
 
         if ($identity === '' || $password === '') {
             return redirect()->back()->withInput()->with('error', 'Username/Email dan Password wajib diisi.');
+        }
+
+        $maint = TenantService::getMaintenanceState();
+        if ($maint['enabled'] && strtolower($identity) !== 'dev' && $tenantCode !== '') {
+            return redirect()->back()->withInput()->with('error', $maint['message']);
+        }
+
+        $tenantDb   = '';
+        $tenantName = '';
+        $tenantExp  = '';
+        $tenantPlan = '';
+        if ($tenantCode !== '') {
+            TenantService::ensureTenantsTable();
+            $central = TenantService::connectCentral();
+            $tenant  = $central->table('tenants')->where('code', $tenantCode)->get()->getRowArray();
+            if (! $tenant) {
+                return redirect()->back()->withInput()->with('error', 'Kode Klinik / Tenant "' . $tenantCode . '" tidak ditemukan.');
+            }
+            if ($tenant['status'] !== 'active' && strtolower($identity) !== 'dev') {
+                return redirect()->back()->withInput()->with('error', 'Akun klinik "' . $tenant['name'] . '" sedang dinonaktifkan.');
+            }
+            $expDate = (string) ($tenant['expired_at'] ?? '');
+            if ($expDate !== '' && $expDate < date('Y-m-d') && strtolower($identity) !== 'dev') {
+                return redirect()->back()->withInput()->with('error', 'Masa langganan klinik "' . $tenant['name'] . '" telah berakhir pada ' . format_tgl_indo($expDate) . '. Hubungi penyedia layanan untuk perpanjangan.');
+            }
+            $tenantDb   = $tenant['db_name'];
+            $tenantName = $tenant['name'];
+            $tenantExp  = $expDate;
+            $tenantPlan = (string) ($tenant['plan_name'] ?? 'Pro');
+            TenantService::switchToDatabase($tenantDb);
+            $this->db = \Config\Database::connect();
+        } else {
+            $this->session->remove(['tenant_code', 'tenant_name', 'tenant_db', 'tenant_expired_at', 'tenant_plan']);
         }
 
         $throttler = \Config\Services::throttler();
@@ -59,6 +102,11 @@ class AuthController extends BaseController
             'role'             => $user['role'],
             'branch_id'        => $branchId,
             'active_branch_id' => $branchId,
+            'tenant_code'       => $tenantCode,
+            'tenant_name'       => $tenantName,
+            'tenant_db'         => $tenantDb,
+            'tenant_expired_at' => $tenantExp,
+            'tenant_plan'       => $tenantPlan,
         ]);
 
         $this->db->table('users')->where('id', $user['id'])->update([

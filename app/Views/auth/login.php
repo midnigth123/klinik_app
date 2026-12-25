@@ -353,7 +353,11 @@
         <div class="showcase-grid-pattern"></div>
 
         <div class="brand-pill">
-            <span class="brand-emblem"><i class="bi bi-hospital"></i></span>
+            <?php if (! empty($clinicSetting['logo_path'])): ?>
+                <span class="brand-emblem" style="background:#ffffff;padding:5px;"><img src="<?= base_url($clinicSetting['logo_path']) ?>" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;"></span>
+            <?php else: ?>
+                <span class="brand-emblem"><i class="bi bi-hospital"></i></span>
+            <?php endif; ?>
             <div>
                 <div class="fw-bold fs-5 lh-sm"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></div>
                 <div style="font-size: 0.8rem; opacity: 0.78;">SIMKLINIK &amp; Rekam Medis Elektronik</div>
@@ -401,9 +405,13 @@
     <section class="login-form-pane">
         <div class="login-card">
             <div class="mobile-brand">
-                <span class="rounded-3 d-inline-flex align-items-center justify-content-center text-white" style="width:42px;height:42px;background:#0f766e;">
-                    <i class="bi bi-hospital fs-5"></i>
-                </span>
+                <?php if (! empty($clinicSetting['logo_path'])): ?>
+                    <img src="<?= base_url($clinicSetting['logo_path']) ?>" alt="Logo" style="width:42px;height:42px;object-fit:contain;border-radius:10px;border:1px solid #e2e8f0;background:#fff;padding:3px;">
+                <?php else: ?>
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center text-white" style="width:42px;height:42px;background:#0f766e;">
+                        <i class="bi bi-hospital fs-5"></i>
+                    </span>
+                <?php endif; ?>
                 <div>
                     <div class="fw-bold"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></div>
                     <small class="text-muted">SIMKLINIK &amp; RME</small>
@@ -433,6 +441,15 @@
 
             <form action="<?= base_url('login') ?>" method="post" id="loginForm">
                 <?= csrf_field() ?>
+
+                <div class="mb-3">
+                    <label class="form-label fw-semibold small text-dark mb-1">Kode Klinik / Tenant <span class="text-muted fw-normal">(Opsional)</span></label>
+                    <div class="input-elegant-wrap">
+                        <input type="text" name="tenant_code" class="form-control input-elegant"
+                               value="<?= old('tenant_code') ?>" placeholder="Kosongkan untuk Pusat, atau isi kode klinik">
+                        <i class="bi bi-building input-icon"></i>
+                    </div>
+                </div>
 
                 <div class="mb-3">
                     <label class="form-label fw-semibold small text-dark mb-1">Username atau Email</label>
