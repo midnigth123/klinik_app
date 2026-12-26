@@ -1,0 +1,59 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: klinik_rme_app_prod
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    environment:
+      TZ: Asia/Jakarta
+      CI_ENVIRONMENT: production
+      app.baseURL: "${APP_BASE_URL}"
+      app.forceHTTPS: "${APP_FORCE_HTTPS:-true}"
+      database.default.hostname: db
+      database.default.database: "${DB_DATABASE:-db_klinik}"
+      database.default.username: "${DB_USERNAME}"
+      database.default.password: "${DB_PASSWORD}"
+      database.default.DBDriver: MySQLi
+      database.default.port: 3306
+      database.admin.username: root
+      database.admin.password: "${DB_ROOT_PASSWORD}"
+    volumes:
+      - ./writable:/var/www/html/writable
+      - ./public/uploads:/var/www/html/public/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - klinik_net
+
+  db:
+    image: mysql:8.4
+    container_name: klinik_rme_db_prod
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      MYSQL_DATABASE: "${DB_DATABASE:-db_klinik}"
+      MYSQL_USER: "${DB_USERNAME}"
+      MYSQL_PASSWORD: "${DB_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${DB_ROOT_PASSWORD}"
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci --default-time-zone=+07:00
+    volumes:
+      - db_data_prod:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - klinik_net
+
+volumes:
+  db_data_prod:
+
+networks:
+  klinik_net:
+    driver: bridge

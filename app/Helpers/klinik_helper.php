@@ -128,7 +128,7 @@ if (! function_exists('clinic_setting')) {
             $setting = $db->table('clinic_settings')->orderBy('id', 'ASC')->get()->getRowArray();
         }
         $cachedSettings[$cacheKey] = $setting ?? [
-            'clinic_name'         => 'Klinik Medika Nusantara',
+            'clinic_name'         => (string) (session()->get('tenant_name') ?: 'SIMKlinik Pro'),
             'clinic_tagline'      => 'Sistem RME Klinik Terpadu',
             'clinic_address'      => '-',
             'clinic_phone'        => '-',

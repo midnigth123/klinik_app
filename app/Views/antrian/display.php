@@ -217,7 +217,7 @@
             <select id="tvChimeStyle" class="form-select form-select-sm rounded-3" style="width:auto;" title="Pilih Nada Bel Panggilan">
                 <option value="elegan">Nada: Klinik Elegan (Hall Reverb)</option>
                 <option value="tingtung">Nada: Ting-Tung RS Klasik</option>
-                <option value="bandara">Nada: Chime Bandara (4-Nada)</option>
+                <option value="bandara" selected>Nada: Chime Bandara (4-Nada)</option>
                 <option value="tegas">Nada: Bel Tegas (Ruang Ramai)</option>
             </select>
             <button type="button" class="btn btn-light border btn-sm rounded-3 px-3 py-2" id="btnTvAudioToggle" title="Aktifkan / Tes Suara Panggilan">
@@ -341,21 +341,39 @@ function createHallReverb(ctx) {
 }
 
 function playQueueChime(onDone) {
+    let called = false;
+    const finish = () => { if (!called) { called = true; onDone(); } };
     try {
+        const style = (document.getElementById('tvChimeStyle')?.value) || localStorage.getItem('simklinik_chime_style') || 'bandara';
+        if (style === 'bandara') {
+            if (!window._tvAirportAudio) {
+                window._tvAirportAudio = new Audio('<?= base_url('assets/audio/bandara-chime.mp3') ?>');
+            }
+            const audio = window._tvAirportAudio;
+            audio.currentTime = 0;
+            audio.onended = finish;
+            audio.onerror = finish;
+            const safetyTimer = setTimeout(finish, 4000);
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') {
+                p.catch(() => { clearTimeout(safetyTimer); finish(); });
+            }
+            return;
+        }
+
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) { onDone(); return; }
+        if (!AudioCtx) { finish(); return; }
         if (!window._tvChimeCtx) window._tvChimeCtx = new AudioCtx();
         const ctx = window._tvChimeCtx;
         if (ctx.state === 'suspended') ctx.resume();
 
-        const style = (document.getElementById('tvChimeStyle')?.value) || localStorage.getItem('simklinik_chime_style') || 'elegan';
         const presets = {
             elegan:   { freqs: [587.33, 739.99, 880.00, 1318.51], step: 0.25, dur: 1.45, wait: 1450 }, // D5-F#5-A5-E6 (Maj9 lobby bell)
             tingtung: { freqs: [783.99, 587.33], step: 0.36, dur: 1.35, wait: 1250 },                   // G5 -> D5 (Classic RS)
-            bandara:  { freqs: [523.25, 659.25, 783.99, 1046.50], step: 0.22, dur: 1.25, wait: 1300 }, // C5-E5-G5-C6
+            bandara:  { freqs: [392.00, 523.25, 659.25, 783.99], step: 0.33, dur: 1.75, wait: 1850 }, // G4-C5-E5-G5 (Chime PA Bandara)
             tegas:    { freqs: [880.00, 1108.73, 1318.51, 1760.00], step: 0.19, dur: 1.15, wait: 1200 } // A5-C#6-E6-A6
         };
-        const cfg = presets[style] || presets.elegan;
+        const cfg = presets[style] || presets.bandara;
         const now = ctx.currentTime;
 
         const comp = ctx.createDynamicsCompressor();
@@ -436,7 +454,7 @@ function speakTvCall(text, withChime = true) {
     }
 }
 
-const savedChime = localStorage.getItem('simklinik_chime_style') || 'elegan';
+const savedChime = localStorage.getItem('simklinik_chime_style') || 'bandara';
 $('#tvChimeStyle').val(savedChime).on('change', function () {
     localStorage.setItem('simklinik_chime_style', this.value);
     playQueueChime(() => {});

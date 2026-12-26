@@ -378,6 +378,8 @@ class TenantController extends BaseController
         $sql      = TenantService::exportDatabaseSql($tenant['db_name']);
         $filename = 'backup_' . $tenant['code'] . '_' . date('Ymd_His') . '.sql';
 
+        $this->audit->log('EXPORT_BACKUP', 'tenants', $id, 'Mengunduh backup SQL tenant: ' . $tenant['code'] . ' (' . $tenant['db_name'] . ')');
+
         return $this->response
             ->setHeader('Content-Type', 'application/sql')
             ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')

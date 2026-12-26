@@ -255,15 +255,38 @@ $(document).on('click', '.js-process-rx', function () {
     new bootstrap.Modal(document.getElementById('modalProcessRx')).show();
 });
 
+function playPharmacyAirportChime(onDone) {
+    let called = false;
+    const finish = () => { if (!called) { called = true; onDone(); } };
+    try {
+        if (!window._pharmAirportAudio) {
+            window._pharmAirportAudio = new Audio('<?= base_url('assets/audio/bandara-chime.mp3') ?>');
+        }
+        const audio = window._pharmAirportAudio;
+        audio.currentTime = 0;
+        audio.onended = finish;
+        audio.onerror = finish;
+        const safetyTimer = setTimeout(finish, 4000);
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+            p.catch(() => { clearTimeout(safetyTimer); finish(); });
+        }
+    } catch (e) {
+        finish();
+    }
+}
+
 $(document).on('click', '.js-call-pharmacy', function () {
     const patient = $(this).data('patient');
     const queue = $(this).data('queue');
     if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        const utter = new SpeechSynthesisUtterance(`Panggilan pengambilan obat, atas nama ${patient}, nomor antrian ${String(queue).replace('-', ' ')}, silakan menuju loket farmasi.`);
-        utter.lang = 'id-ID';
-        utter.rate = 0.95;
-        window.speechSynthesis.speak(utter);
+        playPharmacyAirportChime(() => {
+            const utter = new SpeechSynthesisUtterance(`Panggilan pengambilan obat, atas nama ${patient}, nomor antrian ${String(queue).replace('-', ' ')}, silakan menuju loket farmasi.`);
+            utter.lang = 'id-ID';
+            utter.rate = 0.95;
+            window.speechSynthesis.speak(utter);
+        });
     }
     KlinikUI.toastSuccess('Memanggil ' + patient + ' ke loket Farmasi.');
 });

@@ -95,6 +95,13 @@
                         <textarea name="chief_complaint" class="form-control" rows="2" placeholder="Contoh: Demam sejak 2 hari, kontrol tekanan darah, atau cabut gigi"></textarea>
                     </div>
 
+                    <div class="form-check p-2 px-3 rounded-3 bg-light border mb-3">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" name="general_consent" value="1" id="regGeneralConsent" required>
+                        <label class="form-check-label small" for="regGeneralConsent">
+                            Pasien/wali menyetujui <strong>General Consent</strong> &amp; pemrosesan data rekam medis elektronik sesuai <strong>UU PDP (UU No. 27/2022)</strong> &amp; <strong>PMK 24/2022</strong>.
+                        </label>
+                    </div>
+
                     <button type="submit" class="btn btn-teal w-100 py-2 fw-semibold" id="btnSubmitReg">
                         <i class="bi bi-check2-circle me-1"></i>Daftarkan Kunjungan &amp; Cetak Nomor Antrian
                     </button>

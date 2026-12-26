@@ -1591,6 +1591,9 @@ class MasterController extends BaseController
         $lines[] = '';
 
         foreach ($tables as $table) {
+            if (! preg_match('/^[a-zA-Z0-9_]+$/', (string) $table)) {
+                continue;
+            }
             $escTable = str_replace('`', '``', $table);
             $createRow = $this->db->query("SHOW CREATE TABLE `{$escTable}`")->getRowArray();
             $createSql = '';

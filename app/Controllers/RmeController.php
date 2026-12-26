@@ -1038,6 +1038,8 @@ class RmeController extends BaseController
         $mime     = (string) ($target['mime'] ?? 'application/octet-stream');
         $safeName = str_replace(['"', "\r", "\n"], '', (string) ($target['original_name'] ?? 'lampiran'));
 
+        $this->audit->log('VIEW_RME_ATTACHMENT', 'rme_assessments', (int) $assessment['id'], 'Membuka lampiran RME: ' . $safeName);
+
         return $this->response
             ->setHeader('Content-Type', $mime)
             ->setHeader('Content-Disposition', 'inline; filename="' . $safeName . '"')
@@ -1339,6 +1341,8 @@ class RmeController extends BaseController
             return $this->response->setStatusCode(404)->setBody('Berkas fisik tidak ditemukan.');
         }
 
+        $this->audit->log('VIEW_RME_MEDIA', 'rme_media', $mediaId, 'Melihat media RME: ' . ($media['title'] ?? $mediaId));
+
         return $this->response
             ->setHeader('Content-Type', $media['mime_type'] ?: 'application/octet-stream')
             ->setHeader('Content-Disposition', 'inline; filename="' . basename($fullPath) . '"')
@@ -1359,6 +1363,22 @@ class RmeController extends BaseController
         }
         if (! empty($media['visit_id']) && ($resp = $this->denyIfReadOnlyByVisitId((int) $media['visit_id']))) {
             return $resp;
+        }
+        if (! empty($media['visit_id'])) {
+            $visitLock = $this->db->table('visits')
+                ->select('queue_status')
+                ->where('id', (int) $media['visit_id'])
+                ->where('branch_id', $this->branchId())
+                ->get()
+                ->getRowArray();
+            $assessLock = $this->db->table('rme_assessments')
+                ->select('status')
+                ->where('visit_id', (int) $media['visit_id'])
+                ->get()
+                ->getRowArray();
+            if (($visitLock && ($visitLock['queue_status'] ?? '') === 'selesai') || ($assessLock && ($assessLock['status'] ?? '') === 'final')) {
+                return $this->jsonError('Media pada kunjungan yang sudah selesai atau berstatus FINAL tidak dapat dihapus demi integritas rekam medis (PMK 24/2022).', 403);
+            }
         }
         if ($this->session->get('role') === 'dokter' && empty($media['visit_id'])) {
             return $this->jsonError('Mode Baca-Saja: Anda tidak memiliki izin menghapus media ini.', 403);

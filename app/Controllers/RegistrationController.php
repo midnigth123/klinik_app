@@ -193,6 +193,9 @@ class RegistrationController extends BaseController
         if ($visitType === 'igd' && ! $isIgdEnabled) {
             return redirect()->back()->with('error', 'Layanan IGD sedang dinonaktifkan pada pengaturan klinik.');
         }
+        if ((int) $this->request->getPost('general_consent') !== 1) {
+            return redirect()->back()->withInput()->with('error', 'Persetujuan General Consent pasien (UU PDP) wajib dicentang.');
+        }
 
         $patient = $this->db->table('patients')->where('id', $patientId)->get()->getRowArray();
         $poly    = $this->db->table('polyclinics')->where('id', $polyclinicId)->where('branch_id', $branchId)->get()->getRowArray();

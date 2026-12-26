@@ -420,21 +420,39 @@ function createHallReverb(ctx) {
 }
 
 function playQueueChime(onDone) {
+    let called = false;
+    const finish = () => { if (!called) { called = true; onDone(); } };
     try {
+        const style = localStorage.getItem('simklinik_chime_style') || 'bandara';
+        if (style === 'bandara') {
+            if (!window._queueAirportAudio) {
+                window._queueAirportAudio = new Audio('<?= base_url('assets/audio/bandara-chime.mp3') ?>');
+            }
+            const audio = window._queueAirportAudio;
+            audio.currentTime = 0;
+            audio.onended = finish;
+            audio.onerror = finish;
+            const safetyTimer = setTimeout(finish, 4000);
+            const p = audio.play();
+            if (p && typeof p.catch === 'function') {
+                p.catch(() => { clearTimeout(safetyTimer); finish(); });
+            }
+            return;
+        }
+
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) { onDone(); return; }
+        if (!AudioCtx) { finish(); return; }
         if (!window._queueChimeCtx) window._queueChimeCtx = new AudioCtx();
         const ctx = window._queueChimeCtx;
         if (ctx.state === 'suspended') ctx.resume();
 
-        const style = localStorage.getItem('simklinik_chime_style') || 'elegan';
         const presets = {
             elegan:   { freqs: [587.33, 739.99, 880.00, 1318.51], step: 0.25, dur: 1.45, wait: 1450 },
             tingtung: { freqs: [783.99, 587.33], step: 0.36, dur: 1.35, wait: 1250 },
-            bandara:  { freqs: [523.25, 659.25, 783.99, 1046.50], step: 0.22, dur: 1.25, wait: 1300 },
+            bandara:  { freqs: [392.00, 523.25, 659.25, 783.99], step: 0.33, dur: 1.75, wait: 1850 },
             tegas:    { freqs: [880.00, 1108.73, 1318.51, 1760.00], step: 0.19, dur: 1.15, wait: 1200 }
         };
-        const cfg = presets[style] || presets.elegan;
+        const cfg = presets[style] || presets.bandara;
         const now = ctx.currentTime;
 
         const comp = ctx.createDynamicsCompressor();

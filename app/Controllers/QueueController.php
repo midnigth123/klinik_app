@@ -187,6 +187,22 @@ class QueueController extends BaseController
 
     protected function resolveDisplayBranch(): array
     {
+        $tenantCode = strtolower(trim((string) ($this->request->getGet('tenant') ?: $this->request->getPost('tenant_code') ?: session()->get('tenant_code'))));
+        if ($tenantCode !== '') {
+            \App\Libraries\TenantService::ensureTenantsTable();
+            $central = \App\Libraries\TenantService::connectCentral();
+            $tenant  = $central->table('tenants')
+                ->where('code', $tenantCode)
+                ->where('status', 'active')
+                ->where('is_active', 1)
+                ->get()
+                ->getRowArray();
+            if ($tenant) {
+                \App\Libraries\TenantService::switchToDatabase($tenant['db_name']);
+                $this->db = \Config\Database::connect();
+            }
+        }
+
         $branchCode = strtoupper(trim((string) $this->request->getGet('branch')));
         $branchParamId = (int) $this->request->getGet('branch_id');
 

@@ -466,6 +466,13 @@
                     <textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Misal: Sakit gigi geraham, kontrol behel, scaling, atau konsultasi umum..."><?= old('notes') ?></textarea>
                 </div>
 
+                <div class="form-check p-2 px-3 rounded-3 bg-light border mb-3">
+                    <input class="form-check-input ms-0 me-2" type="checkbox" name="general_consent" value="1" id="pubGeneralConsent" required>
+                    <label class="form-check-label small" for="pubGeneralConsent" style="font-size:0.78rem;">
+                        Saya menyetujui <strong>General Consent</strong> pemrosesan data identitas &amp; jadwal kunjungan untuk layanan klinik dan pengingat WhatsApp sesuai <strong>UU PDP (UU No. 27/2022)</strong>.
+                    </label>
+                </div>
+
                 <button type="submit" class="btn btn-book w-100" id="btnSubmitBooking">
                     <i class="bi bi-check2-circle me-1"></i>Kirim Booking Janji Temu
                 </button>

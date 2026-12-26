@@ -46,7 +46,7 @@ class TenantService
 
         $tenantDb->query('SET FOREIGN_KEY_CHECKS=0');
         foreach ($tables as $table) {
-            if ($table === 'tenants') {
+            if ($table === 'tenants' || ! preg_match('/^[a-zA-Z0-9_]+$/', (string) $table)) {
                 continue;
             }
             if (! $tenantDb->tableExists($table)) {
@@ -56,6 +56,9 @@ class TenantService
                 $centralCols = $central->query("SHOW COLUMNS FROM `{$centralDbName}`.`{$table}`")->getResultArray();
                 $tenantCols  = array_column($tenantDb->query("SHOW COLUMNS FROM `{$table}`")->getResultArray(), 'Field');
                 foreach ($centralCols as $col) {
+                    if (! preg_match('/^[a-zA-Z0-9_]+$/', (string) ($col['Field'] ?? ''))) {
+                        continue;
+                    }
                     if (! in_array($col['Field'], $tenantCols, true)) {
                         $nullSql    = ($col['Null'] === 'NO') ? 'NOT NULL' : 'NULL';
                         $defaultSql = $col['Default'] !== null ? ('DEFAULT ' . $tenantDb->escape($col['Default'])) : ($col['Null'] === 'YES' ? 'DEFAULT NULL' : '');
@@ -679,6 +682,9 @@ class TenantService
         $sql    = "-- Backup Database Tenant: {$dbName} (" . date('Y-m-d H:i:s') . ")\nSET FOREIGN_KEY_CHECKS=0;\n\n";
 
         foreach ($tables as $table) {
+            if (! preg_match('/^[a-zA-Z0-9_]+$/', (string) $table)) {
+                continue;
+            }
             $createRow = $db->query("SHOW CREATE TABLE `{$table}`")->getRowArray();
             $createSql = $createRow['Create Table'] ?? '';
             if ($createSql !== '') {
@@ -742,6 +748,19 @@ class TenantService
             'clinic_mode' => $clinicMode,
             'updated_at'  => date('Y-m-d H:i:s'),
         ]);
+
+        // Sinkronkan nama klinik ke clinic_settings di database tenant
+        if (! empty($tenant['db_name'])) {
+            try {
+                $tenantDb = self::connectTenantFresh($tenant['db_name']);
+                $tenantDb->table('clinic_settings')->update([
+                    'clinic_name' => $name,
+                    'updated_at'  => date('Y-m-d H:i:s'),
+                ]);
+                $tenantDb->close();
+            } catch (Throwable $ignored) {
+            }
+        }
 
         return [
             'ok'      => true,

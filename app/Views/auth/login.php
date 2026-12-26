@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Masuk — <?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></title>
+    <title>Masuk — SIMKlinik Pro</title>
     <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/favicon.svg?v=2') ?>">
     <link rel="icon" type="image/png" sizes="64x64" href="<?= base_url('assets/img/favicon.png?v=2') ?>">
     <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
@@ -359,7 +359,7 @@
                 <span class="brand-emblem"><i class="bi bi-hospital"></i></span>
             <?php endif; ?>
             <div>
-                <div class="fw-bold fs-5 lh-sm"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></div>
+                <div class="fw-bold fs-5 lh-sm">SIMKlinik Pro</div>
                 <div style="font-size: 0.8rem; opacity: 0.78;">SIMKLINIK &amp; Rekam Medis Elektronik</div>
             </div>
         </div>
@@ -395,8 +395,7 @@
             </div>
         </div>
 
-        <div class="showcase-footer">
-            <div><i class="bi bi-database-check me-1"></i> Pusat Data: <strong>db_klinik</strong> &bull; Cabang Aktif: <strong>PUSAT</strong></div>
+        <div class="showcase-footer justify-content-end">
             <div><i class="bi bi-lock me-1"></i> RBAC &amp; Audit Trail Aktif</div>
         </div>
     </section>
@@ -413,7 +412,7 @@
                     </span>
                 <?php endif; ?>
                 <div>
-                    <div class="fw-bold"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></div>
+                    <div class="fw-bold">SIMKlinik Pro</div>
                     <small class="text-muted">SIMKLINIK &amp; RME</small>
                 </div>
             </div>

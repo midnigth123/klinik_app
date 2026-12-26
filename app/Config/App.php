@@ -198,5 +198,15 @@ class App extends BaseConfig
      * @see http://www.html5rocks.com/en/tutorials/security/content-security-policy/
      * @see http://www.w3.org/TR/CSP/
      */
-    public bool $CSPEnabled = false;
+    public bool $CSPEnabled = true;
+
+    public function __construct()
+    {
+        parent::__construct();
+        $isHttps = (! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        if (ENVIRONMENT === 'production' && ((bool) env('app.forceHTTPS', false) || $isHttps)) {
+            $this->forceGlobalSecureRequests = true;
+        }
+    }
 }

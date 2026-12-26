@@ -633,11 +633,11 @@ class AppointmentController extends BaseController
 
     private function resolvePublicBookingContext(): array
     {
-        $tenantCode = strtolower(trim((string) ($this->request->getGet('tenant') ?: $this->request->getPost('tenant_code'))));
+        $tenantCode = strtolower(trim((string) ($this->request->getGet('tenant') ?: $this->request->getPost('tenant_code') ?: session()->get('tenant_code'))));
         if ($tenantCode !== '') {
             \App\Libraries\TenantService::ensureTenantsTable();
             $central = \App\Libraries\TenantService::connectCentral();
-            $tenant  = $central->table('tenants')->where('code', $tenantCode)->where('status', 'active')->get()->getRowArray();
+            $tenant  = $central->table('tenants')->where('code', $tenantCode)->where('status', 'active')->where('is_active', 1)->get()->getRowArray();
             if ($tenant) {
                 \App\Libraries\TenantService::switchToDatabase($tenant['db_name']);
                 $this->db = \Config\Database::connect();
@@ -755,6 +755,9 @@ class AppointmentController extends BaseController
 
         if ($patientName === '' || $patientPhone === '' || $polyclinicId <= 0 || $doctorId <= 0 || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $appDate) || $appDate < date('Y-m-d')) {
             return redirect()->back()->withInput()->with('error', 'Mohon lengkapi Nama, No. WhatsApp, Poliklinik, Dokter, dan Tanggal Kunjungan yang valid.');
+        }
+        if ((int) $this->request->getPost('general_consent') !== 1) {
+            return redirect()->back()->withInput()->with('error', 'Mohon centang persetujuan General Consent (UU PDP) sebelum mengirim booking.');
         }
 
         $poly   = $this->db->table('polyclinics')->where('id', $polyclinicId)->where('branch_id', $branchId)->get()->getRowArray();
