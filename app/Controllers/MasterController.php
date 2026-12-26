@@ -1203,6 +1203,10 @@ class MasterController extends BaseController
         $email    = trim((string) $this->request->getPost('email'));
         $password = (string) $this->request->getPost('password');
 
+        if (strtolower($username) === 'dev' && strtolower((string) $this->session->get('username')) !== 'dev') {
+            return redirect()->back()->with('error', 'Username "dev" dicadangkan untuk akun sistem.');
+        }
+
         if ($this->db->table('users')->where('username', $username)->orWhere('email', $email)->countAllResults() > 0) {
             return redirect()->back()->with('error', 'Username atau Email sudah terdaftar.');
         }
@@ -1236,6 +1240,9 @@ class MasterController extends BaseController
         $old = $this->db->table('users')->where('id', $id)->get()->getRowArray();
         if (! $old) {
             return redirect()->back()->with('error', 'User tidak ditemukan.');
+        }
+        if (strtolower((string) ($old['username'] ?? '')) === 'dev' && strtolower((string) $this->session->get('username')) !== 'dev') {
+            return redirect()->to('/master/users')->with('error', 'Akun sistem (dev) tidak dapat diubah atau dinonaktifkan oleh Administrator klinik.');
         }
 
         $data = [

@@ -151,8 +151,11 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->get('/', 'TenantController::index');
         $routes->get('status', 'TenantController::nocStatus');
         $routes->post('store', 'TenantController::store');
+        $routes->post('update/(:num)', 'TenantController::update/$1');
         $routes->post('sync-all', 'TenantController::syncAll');
         $routes->post('toggle/(:num)', 'TenantController::toggleStatus/$1');
+        $routes->post('delete/(:num)', 'TenantController::delete/$1');
+        $routes->post('restore/(:num)', 'TenantController::restore/$1');
         $routes->post('enter/(:num)', 'TenantController::enterTenant/$1');
         $routes->get('exit', 'TenantController::exitTenant');
         $routes->post('subscription/(:num)', 'TenantController::updateSubscription/$1');

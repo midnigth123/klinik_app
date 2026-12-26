@@ -1,6 +1,18 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
+<?php if (session()->getFlashdata('error')): ?>
+    <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3" role="alert">
+        <i class="bi bi-exclamation-triangle-fill me-2"></i><?= esc(session()->getFlashdata('error')) ?>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+<?php endif; ?>
+<?php if (session()->getFlashdata('success')): ?>
+    <div class="alert alert-success alert-dismissible fade show shadow-sm mb-3" role="alert">
+        <i class="bi bi-check-circle-fill me-2"></i><?= esc(session()->getFlashdata('success')) ?>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+<?php endif; ?>
 <div class="kl-hero-banner mb-4" style="overflow:visible;z-index:15;">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
@@ -225,6 +237,17 @@
                                 </td>
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1">
+                                        <button type="button" class="btn btn-outline-primary btn-sm js-edit-tenant"
+                                            data-id="<?= (int) $t['id'] ?>"
+                                            data-name="<?= esc($t['name']) ?>"
+                                            data-code="<?= esc($t['code']) ?>"
+                                            data-db="<?= esc($t['db_name']) ?>"
+                                            data-owner="<?= esc($t['owner_name'] ?? '') ?>"
+                                            data-phone="<?= esc($t['phone'] ?? '') ?>"
+                                            data-mode="<?= esc($t['clinic_mode'] ?? 'umum') ?>"
+                                            title="Edit Profil Tenant">
+                                            <i class="bi bi-pencil-square me-1"></i>Edit
+                                        </button>
                                         <button type="button" class="btn btn-outline-warning text-dark btn-sm js-edit-sub"
                                             data-id="<?= (int) $t['id'] ?>"
                                             data-name="<?= esc($t['name']) ?>"
@@ -254,6 +277,14 @@
                                                 <?= $t['status'] === 'active' ? '<i class="bi bi-pause-circle text-danger me-1"></i>Suspend' : '<i class="bi bi-play-circle text-success me-1"></i>Aktifkan' ?>
                                             </button>
                                         </form>
+                                        <button type="button" class="btn btn-outline-danger btn-sm js-delete-tenant"
+                                            data-id="<?= (int) $t['id'] ?>"
+                                            data-name="<?= esc($t['name']) ?>"
+                                            data-code="<?= esc($t['code']) ?>"
+                                            data-db="<?= esc($t['db_name']) ?>"
+                                            title="Hapus Tenant">
+                                            <i class="bi bi-trash me-1"></i>Hapus
+                                        </button>
                                     </div>
                                 </td>
                             </tr>
@@ -264,6 +295,53 @@
         <?php endif; ?>
     </div>
 </div>
+
+<?php if (! empty($archivedTenants)): ?>
+<div class="kl-card mt-4 border-secondary-subtle">
+    <div class="kl-card-header bg-light">
+        <h6 class="mb-0 fw-bold text-secondary">
+            <i class="bi bi-archive me-2"></i>Arsip Tenant Nonaktif (<code>is_active = 0</code>)
+        </h6>
+        <span class="badge bg-secondary-subtle text-secondary border tabular-nums"><?= count($archivedTenants) ?> Arsip</span>
+    </div>
+    <div class="kl-card-body">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Kode Tenant</th>
+                        <th>Nama Klinik &amp; Pemilik</th>
+                        <th>Database MySQL</th>
+                        <th>Dinonaktifkan Pada</th>
+                        <th class="text-end">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($archivedTenants as $at): ?>
+                        <tr>
+                            <td><span class="badge bg-secondary-subtle text-secondary"><?= esc($at['code']) ?></span></td>
+                            <td>
+                                <div class="fw-semibold text-muted"><?= esc($at['name']) ?></div>
+                                <small class="text-muted"><?= esc($at['owner_name'] ?: '-') ?> <?= ! empty($at['phone']) ? '&bull; ' . esc($at['phone']) : '' ?></small>
+                            </td>
+                            <td><code class="text-muted"><?= esc($at['db_name']) ?></code></td>
+                            <td class="small text-muted tabular-nums"><?= ! empty($at['updated_at']) ? format_tgl_indo($at['updated_at'], true) : '-' ?></td>
+                            <td class="text-end">
+                                <form action="<?= base_url('tenants/restore/' . (int) $at['id']) ?>" method="post" class="d-inline">
+                                    <?= csrf_field() ?>
+                                    <button type="submit" class="btn btn-outline-success btn-sm">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Aktifkan Kembali
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Modal Tambah Tenant Baru -->
 <div class="modal fade" id="modalAddTenant" tabindex="-1">
@@ -790,6 +868,82 @@
     </div>
 </div>
 
+<!-- Modal Edit Tenant -->
+<div class="modal fade" id="modalEditTenant" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="formEditTenant" method="post" class="modal-content">
+            <?= csrf_field() ?>
+            <div class="modal-header bg-white">
+                <div>
+                    <h6 class="modal-title fw-bold mb-0"><i class="bi bi-pencil-square text-primary me-2"></i>Edit Profil Tenant</h6>
+                    <small class="text-muted">Perbarui data klinik, kode login, pemilik, atau jenis layanan.</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1">Database MySQL (Read-Only)</label>
+                        <input type="text" id="editTenantDb" class="form-control bg-light" readonly>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1">Nama Klinik / Tenant <span class="text-danger">*</span></label>
+                        <input type="text" name="name" id="editTenantName" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1">Kode Klinik / Login <span class="text-danger">*</span></label>
+                        <input type="text" name="code" id="editTenantCode" class="form-control" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1">Nama Pemilik</label>
+                        <input type="text" name="owner_name" id="editTenantOwner" class="form-control" placeholder="Opsional">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small fw-semibold mb-1">No. HP / WhatsApp</label>
+                        <input type="text" name="phone" id="editTenantPhone" class="form-control" placeholder="08xxxxxxxxxx">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold mb-1">Mode Layanan / Jenis Klinik</label>
+                        <select name="clinic_mode" id="editTenantMode" class="form-select">
+                            <option value="umum">Klinik Umum / Pratama (Rawat Jalan + IGD)</option>
+                            <option value="gigi">Klinik Gigi / Dental (Odontogram + Non-IGD)</option>
+                            <option value="spesialis">Klinik Spesialis / Utama</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white">
+                <button type="button" class="btn btn-light border btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-primary btn-sm px-4"><i class="bi bi-save me-1"></i>Simpan Perubahan</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal Hapus Tenant -->
+<div class="modal fade" id="modalDeleteTenant" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <form id="formDeleteTenant" method="post" class="modal-content">
+            <?= csrf_field() ?>
+            <div class="modal-header bg-white">
+                <h6 class="modal-title fw-bold text-danger"><i class="bi bi-archive-fill me-2"></i>Nonaktifkan / Hapus Tenant</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p class="mb-2">Anda yakin ingin menghapus tenant <strong id="delTenantName">-</strong> (<code id="delTenantCode">-</code>) dari daftar aktif?</p>
+                <div class="p-3 rounded-3 bg-light border small text-muted">
+                    <div>Database terkait: <code id="delTenantDb">-</code></div>
+                    <div class="mt-1">Tenant akan diset <code>is_active = 0</code> dan dipindahkan ke bagian <strong>Arsip Tenant Nonaktif</strong>. Sewaktu-waktu bisa diaktifkan kembali.</div>
+                </div>
+            </div>
+            <div class="modal-footer bg-white">
+                <button type="button" class="btn btn-light border btn-sm px-3" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-danger btn-sm px-4"><i class="bi bi-trash me-1"></i>Ya, Hapus (Nonaktifkan)</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- Modal 5: Versi & Riwayat Migrasi -->
 <div class="modal fade" id="modalMigrations" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
@@ -846,6 +1000,27 @@ $(function () {
         $('#subTotalInput').val(net);
         $('#subTotalDisp').text(KlinikUI.formatRupiah(net));
     }
+
+    $(document).on('click', '.js-edit-tenant', function () {
+        const d = $(this).data();
+        $('#editTenantDb').val(d.db || '-');
+        $('#editTenantName').val(d.name || '');
+        $('#editTenantCode').val(d.code || '');
+        $('#editTenantOwner').val(d.owner || '');
+        $('#editTenantPhone').val(d.phone || '');
+        $('#editTenantMode').val(d.mode || 'umum');
+        $('#formEditTenant').attr('action', '<?= base_url('tenants/update/') ?>' + d.id);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditTenant')).show();
+    });
+
+    $(document).on('click', '.js-delete-tenant', function () {
+        const d = $(this).data();
+        $('#delTenantName').text(d.name || '-');
+        $('#delTenantCode').text(d.code || '-');
+        $('#delTenantDb').text(d.db || '-');
+        $('#formDeleteTenant').attr('action', '<?= base_url('tenants/delete/') ?>' + d.id);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDeleteTenant')).show();
+    });
 
     $('.js-edit-sub').on('click', function () {
         const d = $(this).data();

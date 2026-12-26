@@ -25,9 +25,10 @@ class TenantController extends BaseController
         }
 
         TenantService::ensureTenantsTable();
-        $central     = TenantService::connectCentral();
-        $tenants     = $central->table('tenants')->orderBy('id', 'DESC')->get()->getResultArray();
-        $plans       = $central->table('saas_plans')->where('is_active', 1)->orderBy('duration_days', 'ASC')->get()->getResultArray();
+        $central         = TenantService::connectCentral();
+        $tenants         = $central->table('tenants')->where('is_active', 1)->orderBy('id', 'DESC')->get()->getResultArray();
+        $archivedTenants = $central->table('tenants')->where('is_active', 0)->orderBy('updated_at', 'DESC')->get()->getResultArray();
+        $plans           = $central->table('saas_plans')->where('is_active', 1)->orderBy('duration_days', 'ASC')->get()->getResultArray();
         $billingLogs = $central->table('saas_billing_logs')->orderBy('id', 'DESC')->limit(50)->get()->getResultArray();
 
         $migFiles = glob(APPPATH . 'Database/Migrations/*.php') ?: [];
@@ -44,10 +45,11 @@ class TenantController extends BaseController
         ];
 
         return view('tenants/index', $this->sharedViewData([
-            'pageTitle'    => 'Manajemen Tenant (Multi-Database)',
-            'pageSubtitle' => 'Daftarkan klinik client, atur masa langganan, & saklar global maintenance mode',
-            'tenants'      => $tenants,
-            'plans'        => $plans,
+            'pageTitle'       => 'Manajemen Tenant (Multi-Database)',
+            'pageSubtitle'    => 'Daftarkan klinik client, atur masa langganan, & saklar global maintenance mode',
+            'tenants'         => $tenants,
+            'archivedTenants' => $archivedTenants,
+            'plans'           => $plans,
             'billingLogs'  => $billingLogs,
             'migrations'   => $migrations,
             'nocStats'     => $nocStats,
@@ -65,6 +67,19 @@ class TenantController extends BaseController
         }
 
         $res = TenantService::provisionTenant($this->request->getPost());
+
+        return $res['ok']
+            ? redirect()->to('/tenants')->with('success', $res['message'])
+            : redirect()->to('/tenants')->with('error', $res['message']);
+    }
+
+    public function update(int $id)
+    {
+        if ($redir = $this->guardCentralAdmin()) {
+            return $redir;
+        }
+
+        $res = TenantService::updateTenant($id, $this->request->getPost());
 
         return $res['ok']
             ? redirect()->to('/tenants')->with('success', $res['message'])
@@ -121,6 +136,32 @@ class TenantController extends BaseController
         return redirect()->to('/tenants')->with('success', 'Status tenant ' . $tenant['name'] . ' diubah menjadi ' . strtoupper($newStatus) . '.');
     }
 
+    public function delete(int $id)
+    {
+        if ($redir = $this->guardCentralAdmin()) {
+            return $redir;
+        }
+
+        $res = TenantService::deleteTenant($id, false);
+
+        return $res['ok']
+            ? redirect()->to('/tenants')->with('success', $res['message'])
+            : redirect()->to('/tenants')->with('error', $res['message']);
+    }
+
+    public function restore(int $id)
+    {
+        if ($redir = $this->guardCentralAdmin()) {
+            return $redir;
+        }
+
+        $res = TenantService::restoreTenant($id);
+
+        return $res['ok']
+            ? redirect()->to('/tenants')->with('success', $res['message'])
+            : redirect()->to('/tenants')->with('error', $res['message']);
+    }
+
     public function enterTenant(int $id)
     {
         if ($redir = $this->guardCentralAdmin()) {
@@ -152,6 +193,10 @@ class TenantController extends BaseController
 
     public function exitTenant()
     {
+        if (strtolower((string) $this->session->get('username')) !== 'dev') {
+            return redirect()->to('/dashboard')->with('error', 'Akses ditolak. Hanya akun Dev yang dapat kembali ke Database Pusat.');
+        }
+
         $this->session->remove(['tenant_code', 'tenant_name', 'tenant_db']);
         TenantService::switchToDatabase(TenantService::getCentralDbName());
         $central    = TenantService::connectCentral();

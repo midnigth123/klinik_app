@@ -17,6 +17,8 @@ services:
       database.default.password: klinik_pass_2026
       database.default.DBDriver: MySQLi
       database.default.port: 3306
+      database.admin.username: root
+      database.admin.password: root_klinik_2026
     volumes:
       - ./:/var/www/html
     depends_on:

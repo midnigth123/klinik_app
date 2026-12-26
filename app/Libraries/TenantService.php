@@ -69,61 +69,73 @@ class TenantService
 
     private static function seedTenantDefaults(BaseConnection $tenantDb, string $name, string $adminUser, string $adminPass, string $clinicMode = 'umum'): void
     {
-        if ($tenantDb->table('branches')->countAllResults() > 0) {
-            return;
-        }
-
         $now = date('Y-m-d H:i:s');
         $centralDbName = self::getCentralDbName();
 
-        $tenantDb->table('branches')->insert([
-            'code'       => 'PUSAT',
-            'name'       => $name . ' (Pusat)',
-            'is_main'    => 1,
-            'is_active'  => 1,
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-        $branchId = (int) $tenantDb->insertID();
-
-        $tenantDb->table('clinic_settings')->insert([
-            'branch_id'           => $branchId,
-            'clinic_name'         => $name,
-            'clinic_tagline'      => $clinicMode === 'gigi' ? 'Klinik Gigi & Perawatan Dental Terpadu' : 'Pelayanan Kesehatan Profesional & Terintegrasi',
-            'is_igd_enabled'      => $clinicMode === 'gigi' ? 0 : 1,
-            'rm_prefix'           => 'RM',
-            'rm_digits'           => 6,
-            'queue_voice_enabled' => 1,
-            'bpjs_bridging_mode'  => 'manual',
-            'created_at'          => $now,
-            'updated_at'          => $now,
-        ]);
-
-        $tenantDb->table('users')->insert([
-            'branch_id'     => $branchId,
-            'username'      => $adminUser,
-            'full_name'     => 'Administrator ' . $name,
-            'role'          => 'admin',
-            'password_hash' => password_hash($adminPass, PASSWORD_BCRYPT),
-            'is_active'     => 1,
-            'created_at'    => $now,
-            'updated_at'    => $now,
-        ]);
-
-        $centralRows = $tenantDb->query("SELECT * FROM `{$centralDbName}`.`role_permissions`")->getResultArray();
-        if ($centralRows !== []) {
-            foreach ($centralRows as &$rp) {
-                unset($rp['id']);
-            }
-            $tenantDb->table('role_permissions')->insertBatch($centralRows);
+        $mainBranch = $tenantDb->table('branches')->orderBy('is_main', 'DESC')->orderBy('id', 'ASC')->get()->getRowArray();
+        if (! $mainBranch) {
+            $tenantDb->table('branches')->insert([
+                'code'       => 'PUSAT',
+                'name'       => $name . ' (Pusat)',
+                'is_main'    => 1,
+                'is_active'  => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $branchId = (int) $tenantDb->insertID();
+        } else {
+            $branchId = (int) $mainBranch['id'];
         }
 
-        $icdRows = $tenantDb->query("SELECT * FROM `{$centralDbName}`.`icd10_codes`")->getResultArray();
-        if ($icdRows !== []) {
-            foreach ($icdRows as &$ic) {
-                unset($ic['id']);
+        if ($tenantDb->table('clinic_settings')->countAllResults() === 0) {
+            $tenantDb->table('clinic_settings')->insert([
+                'branch_id'           => $branchId,
+                'clinic_name'         => $name,
+                'clinic_tagline'      => $clinicMode === 'gigi' ? 'Klinik Gigi & Perawatan Dental Terpadu' : 'Pelayanan Kesehatan Profesional & Terintegrasi',
+                'is_igd_enabled'      => $clinicMode === 'gigi' ? 0 : 1,
+                'rm_prefix'           => 'RM',
+                'rm_digits'           => 6,
+                'queue_voice_enabled' => 1,
+                'bpjs_bridging_mode'  => 'manual',
+                'updated_at'          => $now,
+            ]);
+        }
+
+        if ($tenantDb->table('users')->where('username', $adminUser)->countAllResults() === 0
+            && $tenantDb->table('users')->where('role', 'admin')->where('username !=', 'dev')->countAllResults() === 0
+        ) {
+            $safeAdminEmail = strtolower(preg_replace('/[^a-zA-Z0-9._-]/', '', $adminUser)) ?: 'admin';
+            $tenantDb->table('users')->insert([
+                'branch_id'     => $branchId,
+                'username'      => $adminUser,
+                'email'         => $safeAdminEmail . '@klinik.local',
+                'full_name'     => 'Administrator ' . $name,
+                'role'          => 'admin',
+                'password_hash' => password_hash($adminPass, PASSWORD_BCRYPT),
+                'is_active'     => 1,
+                'created_at'    => $now,
+                'updated_at'    => $now,
+            ]);
+        }
+
+        if ($tenantDb->table('role_permissions')->countAllResults() === 0) {
+            $centralRows = $tenantDb->query("SELECT * FROM `{$centralDbName}`.`role_permissions`")->getResultArray();
+            if ($centralRows !== []) {
+                foreach ($centralRows as &$rp) {
+                    unset($rp['id']);
+                }
+                $tenantDb->table('role_permissions')->insertBatch($centralRows);
             }
-            $tenantDb->table('icd10_codes')->insertBatch($icdRows);
+        }
+
+        if ($tenantDb->table('icd10_codes')->countAllResults() === 0) {
+            $icdRows = $tenantDb->query("SELECT * FROM `{$centralDbName}`.`icd10_codes`")->getResultArray();
+            if ($icdRows !== []) {
+                foreach ($icdRows as &$ic) {
+                    unset($ic['id']);
+                }
+                $tenantDb->table('icd10_codes')->insertBatch($icdRows);
+            }
         }
 
         self::syncDevUser($tenantDb);
@@ -145,6 +157,7 @@ class TenantService
             $central->table('users')->insert([
                 'branch_id'     => $mainBranch ? (int) $mainBranch['id'] : 1,
                 'username'      => 'dev',
+                'email'         => 'dev@klinik.local',
                 'full_name'     => 'Developer Support (Admin)',
                 'role'          => 'admin',
                 'password_hash' => password_hash($devPass, PASSWORD_BCRYPT),
@@ -174,6 +187,7 @@ class TenantService
             $tenantDb->table('users')->insert([
                 'branch_id'     => $branchId,
                 'username'      => 'dev',
+                'email'         => ! empty($centralDev['email']) ? $centralDev['email'] : 'dev@klinik.local',
                 'full_name'     => $centralDev['full_name'] ?: 'Developer Support (Admin)',
                 'role'          => 'admin',
                 'password_hash' => $centralDev['password_hash'],
@@ -216,6 +230,7 @@ class TenantService
                 `registration_fee` DECIMAL(15,2) NOT NULL DEFAULT 0,
                 `expired_at` DATE NULL,
                 `status` VARCHAR(20) NOT NULL DEFAULT 'active',
+                `is_active` TINYINT(1) NOT NULL DEFAULT 1,
                 `last_synced_at` DATETIME NULL,
                 `created_at` DATETIME NULL,
                 `updated_at` DATETIME NULL,
@@ -235,6 +250,9 @@ class TenantService
             }
             if (! $db->fieldExists('expired_at', 'tenants')) {
                 $db->query("ALTER TABLE `tenants` ADD COLUMN `expired_at` DATE NULL AFTER `registration_fee`");
+            }
+            if (! $db->fieldExists('is_active', 'tenants')) {
+                $db->query("ALTER TABLE `tenants` ADD COLUMN `is_active` TINYINT(1) NOT NULL DEFAULT 1 AFTER `status`");
             }
         }
 
@@ -479,8 +497,17 @@ class TenantService
                 }
                 if ($user !== $appUser && $appUser !== '') {
                     $safeUser = $mysqli->real_escape_string($appUser);
-                    @$mysqli->query("GRANT ALL PRIVILEGES ON `{$safeDb}`.* TO '{$safeUser}'@'%'");
-                    @$mysqli->query('FLUSH PRIVILEGES');
+                    foreach (['%', 'localhost'] as $grantHost) {
+                        try {
+                            $mysqli->query("GRANT ALL PRIVILEGES ON `{$safeDb}`.* TO '{$safeUser}'@'{$grantHost}'");
+                        } catch (Throwable $ignored) {
+                            // Host tertentu (mis. localhost di Docker) mungkin tidak ada di mysql.user
+                        }
+                    }
+                    try {
+                        $mysqli->query('FLUSH PRIVILEGES');
+                    } catch (Throwable $ignored) {
+                    }
                 }
                 $mysqli->close();
 
@@ -489,6 +516,11 @@ class TenantService
                 $lastErr = $e->getMessage();
             }
         }
+
+        log_message('error', 'TenantService::createDatabaseWithPrivileges failed for {db}: {err}', [
+            'db'  => $dbName,
+            'err' => $lastErr,
+        ]);
 
         return ['ok' => false, 'message' => 'Gagal membuat database tenant: ' . $lastErr];
     }
@@ -592,7 +624,7 @@ class TenantService
     {
         self::ensureTenantsTable();
         $central = self::connectCentral();
-        $tenants = $central->table('tenants')->where('status', 'active')->get()->getResultArray();
+        $tenants = $central->table('tenants')->where('status', 'active')->where('is_active', 1)->get()->getResultArray();
 
         $results = [];
         $now     = date('Y-m-d H:i:s');
@@ -623,7 +655,7 @@ class TenantService
     {
         self::ensureTenantsTable();
         $central = self::connectCentral();
-        $tenants = $central->table('tenants')->where('status', 'active')->get()->getResultArray();
+        $tenants = $central->table('tenants')->where('status', 'active')->where('is_active', 1)->get()->getResultArray();
         $ok      = 0;
         $fail    = 0;
         foreach ($tenants as $t) {
@@ -670,5 +702,92 @@ class TenantService
         $sql .= "SET FOREIGN_KEY_CHECKS=1;\n";
 
         return $sql;
+    }
+
+    public static function updateTenant(int $id, array $input): array
+    {
+        self::ensureTenantsTable();
+        $central = self::connectCentral();
+        $tenant  = $central->table('tenants')->where('id', $id)->get()->getRowArray();
+        if (! $tenant) {
+            return ['ok' => false, 'message' => 'Tenant tidak ditemukan.'];
+        }
+
+        $code = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '_', trim((string) ($input['code'] ?? ''))));
+        $code = trim($code, '_');
+        $name = trim((string) ($input['name'] ?? ''));
+
+        if ($code === '' || $name === '') {
+            return ['ok' => false, 'message' => 'Kode Tenant dan Nama Klinik wajib diisi.'];
+        }
+
+        $dup = $central->table('tenants')
+            ->where('code', $code)
+            ->where('id !=', $id)
+            ->countAllResults() > 0;
+        if ($dup) {
+            return ['ok' => false, 'message' => 'Kode tenant "' . $code . '" sudah digunakan oleh tenant lain.'];
+        }
+
+        $clinicMode = (string) ($input['clinic_mode'] ?? ($tenant['clinic_mode'] ?? 'umum'));
+        if (! in_array($clinicMode, ['umum', 'gigi', 'spesialis'], true)) {
+            $clinicMode = 'umum';
+        }
+
+        $central->table('tenants')->where('id', $id)->update([
+            'code'        => $code,
+            'name'        => $name,
+            'owner_name'  => trim((string) ($input['owner_name'] ?? '')) ?: null,
+            'phone'       => trim((string) ($input['phone'] ?? '')) ?: null,
+            'clinic_mode' => $clinicMode,
+            'updated_at'  => date('Y-m-d H:i:s'),
+        ]);
+
+        return [
+            'ok'      => true,
+            'message' => 'Data tenant ' . $name . ' (' . $code . ') berhasil diperbarui.',
+        ];
+    }
+
+    public static function deleteTenant(int $id, bool $dropDatabase = false): array
+    {
+        self::ensureTenantsTable();
+        $central = self::connectCentral();
+        $tenant  = $central->table('tenants')->where('id', $id)->get()->getRowArray();
+        if (! $tenant) {
+            return ['ok' => false, 'message' => 'Tenant tidak ditemukan.'];
+        }
+
+        $central->table('tenants')->where('id', $id)->update([
+            'is_active'  => 0,
+            'status'     => 'suspended',
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return [
+            'ok'      => true,
+            'message' => 'Tenant ' . $tenant['name'] . ' (' . $tenant['code'] . ') telah dinonaktifkan (is_active = 0) dan dipindahkan ke arsip.',
+        ];
+    }
+
+    public static function restoreTenant(int $id): array
+    {
+        self::ensureTenantsTable();
+        $central = self::connectCentral();
+        $tenant  = $central->table('tenants')->where('id', $id)->get()->getRowArray();
+        if (! $tenant) {
+            return ['ok' => false, 'message' => 'Tenant tidak ditemukan.'];
+        }
+
+        $central->table('tenants')->where('id', $id)->update([
+            'is_active'  => 1,
+            'status'     => 'active',
+            'updated_at' => date('Y-m-d H:i:s'),
+        ]);
+
+        return [
+            'ok'      => true,
+            'message' => 'Tenant ' . $tenant['name'] . ' (' . $tenant['code'] . ') berhasil diaktifkan kembali.',
+        ];
     }
 }

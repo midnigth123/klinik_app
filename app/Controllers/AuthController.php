@@ -49,6 +49,9 @@ class AuthController extends BaseController
             if (! $tenant) {
                 return redirect()->back()->withInput()->with('error', 'Kode Klinik / Tenant "' . $tenantCode . '" tidak ditemukan.');
             }
+            if ((int) ($tenant['is_active'] ?? 1) === 0) {
+                return redirect()->back()->withInput()->with('error', 'Klinik "' . $tenant['name'] . '" telah dinonaktifkan (arsip).');
+            }
             if ($tenant['status'] !== 'active' && strtolower($identity) !== 'dev') {
                 return redirect()->back()->withInput()->with('error', 'Akun klinik "' . $tenant['name'] . '" sedang dinonaktifkan.');
             }

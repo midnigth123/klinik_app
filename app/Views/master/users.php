@@ -45,9 +45,15 @@
                             </td>
                             <td><?= (int) $u['is_active'] === 1 ? '<span class="badge badge-emerald">Aktif</span>' : '<span class="badge bg-secondary">Non-Aktif</span>' ?></td>
                             <td class="text-end">
-                                <button type="button" class="btn btn-light btn-sm border js-edit-user" data-user='<?= esc(json_encode($u), 'attr') ?>'>
-                                    <i class="bi bi-pencil-square me-1"></i>Edit
-                                </button>
+                                <?php if (strtolower((string) $u['username']) === 'dev' && strtolower((string) session()->get('username')) !== 'dev'): ?>
+                                    <span class="badge bg-light text-muted border py-1 px-2" title="Akun Developer Support dilindungi sistem">
+                                        <i class="bi bi-lock-fill me-1"></i>Dilindungi Sistem
+                                    </span>
+                                <?php else: ?>
+                                    <button type="button" class="btn btn-light btn-sm border js-edit-user" data-user='<?= esc(json_encode($u), 'attr') ?>'>
+                                        <i class="bi bi-pencil-square me-1"></i>Edit
+                                    </button>
+                                <?php endif; ?>
                             </td>
                         </tr>
                     <?php endforeach; ?>

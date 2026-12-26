@@ -357,7 +357,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         </div>
 
         <div class="d-flex align-items-center gap-2">
-            <?php if ((string) session()->get('tenant_db') !== '' && $role === 'admin'): ?>
+            <?php if ((string) session()->get('tenant_db') !== '' && strtolower((string) session()->get('username')) === 'dev'): ?>
                 <a href="<?= base_url('tenants/exit') ?>" class="btn btn-outline-danger btn-sm px-2" title="Kembali ke Database Pusat">
                     <i class="bi bi-box-arrow-left me-1"></i><span class="d-none d-xl-inline">Tenant: <?= esc(session()->get('tenant_code')) ?> (Pusat)</span>
                 </a>
