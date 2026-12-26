@@ -56,7 +56,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
     <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet">
 
     <!-- Custom Clinical Light Theme -->
-    <link href="<?= base_url('assets/css/klinik.css?v=12') ?>" rel="stylesheet">
+    <link href="<?= base_url('assets/css/klinik.css?v=15') ?>" rel="stylesheet">
     <?= $this->renderSection('styles') ?>
 </head>
 <body>
@@ -87,7 +87,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         $showRajalMenu = can_any_menu(['antrian_rj', 'rme_rj']);
         $showIgdMenu   = $isIgdEnabled && can_any_menu(['antrian_igd', 'rme_igd']);
         ?>
-        <?php if ($showRajalMenu || $showIgdMenu || can_menu('laboratorium') || can_menu('display_tv')): ?>
+        <?php if ($showRajalMenu || $showIgdMenu || can_menu('janji_temu') || can_menu('laboratorium') || can_menu('display_tv') || can_menu('antrian_publik')): ?>
         <div class="kl-nav-section">Pelayanan Pasien</div>
         <?php endif; ?>
 
@@ -135,7 +135,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         </div>
         <?php endif; ?>
 
-        <?php if (can_any_menu(['registrasi', 'antrian_rj'])): ?>
+        <?php if (can_menu('janji_temu')): ?>
         <a href="<?= base_url('janji-temu') ?>" class="kl-nav-link <?= $isActive('janji-temu') ?>">
             <i class="bi bi-calendar2-check kl-ic-emerald"></i><span class="kl-nav-text">Janji Temu &amp; WA</span>
         </a>
@@ -147,16 +147,28 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         </a>
         <?php endif; ?>
 
-        <?php if (can_menu('display_tv')): ?>
-        <a href="<?= base_url('antrian/display') ?>" target="_blank" class="kl-nav-link">
-            <i class="bi bi-tv kl-ic-blue"></i><span class="kl-nav-text">Display Antrian TV</span>
+        <?php if (can_any_menu(['display_tv', 'antrian_publik'])): ?>
+        <a href="#submenuDisplayPublik" data-bs-toggle="collapse" role="button"
+           aria-expanded="false"
+           class="kl-nav-link kl-nav-toggle">
+            <span class="kl-nav-left">
+                <i class="bi bi-tv kl-ic-blue"></i><span class="kl-nav-text">Display &amp; Layanan Publik</span>
+            </span>
+            <i class="bi bi-chevron-down kl-nav-chevron"></i>
         </a>
-        <a href="<?= base_url('antrian/cek') ?>" target="_blank" class="kl-nav-link">
-            <i class="bi bi-qr-code-scan kl-ic-cyan"></i><span class="kl-nav-text">Cek Antrian Online</span>
-        </a>
-        <a href="<?= base_url('antrian/kiosk') ?>" target="_blank" class="kl-nav-link">
-            <i class="bi bi-tablet-landscape kl-ic-teal"></i><span class="kl-nav-text">Anjungan Kiosk</span>
-        </a>
+        <div class="collapse" id="submenuDisplayPublik">
+            <div class="kl-submenu">
+                <?php if (can_menu('display_tv')): ?>
+                <a href="<?= base_url('antrian/display') ?>" target="_blank" class="kl-sub-link"><i class="bi bi-tv kl-ic-blue"></i>Display Antrian TV</a>
+                <a href="<?= base_url('jadwal-dokter/display') ?>" target="_blank" class="kl-sub-link"><i class="bi bi-calendar-week kl-ic-emerald"></i>Display Jadwal Dokter</a>
+                <?php endif; ?>
+                <?php if (can_menu('antrian_publik')): ?>
+                <a href="<?= base_url('antrian/cek') ?>" target="_blank" class="kl-sub-link"><i class="bi bi-qr-code-scan kl-ic-cyan"></i>Cek Antrian Online</a>
+                <a href="<?= base_url('antrian/kiosk') ?>" target="_blank" class="kl-sub-link"><i class="bi bi-tablet-landscape kl-ic-teal"></i>Anjungan Kiosk</a>
+                <a href="<?= base_url('booking') ?>" target="_blank" class="kl-sub-link"><i class="bi bi-calendar-plus kl-ic-sky"></i>Booking Online Pasien</a>
+                <?php endif; ?>
+            </div>
+        </div>
         <?php endif; ?>
 
         <?php
@@ -218,23 +230,23 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         </a>
         <?php endif; ?>
 
-        <?php if (can_any_menu(['kasir', 'laporan', 'sistem_cabang'])): ?>
+        <?php if (can_menu('keuangan_operasional')): ?>
         <a href="<?= base_url('keuangan-operasional') ?>" class="kl-nav-link <?= $isActive('keuangan-operasional') ?>">
             <i class="bi bi-wallet2 kl-ic-pink"></i><span class="kl-nav-text">Keuangan &amp; Shift</span>
         </a>
         <?php endif; ?>
 
-        <?php if (can_any_menu(['farmasi_obat', 'master_klinik'])): ?>
+        <?php if (can_menu('inventaris_medis')): ?>
         <a href="<?= base_url('inventaris-medis') ?>" class="kl-nav-link <?= $isActive('inventaris-medis') ?>">
             <i class="bi bi-tools kl-ic-violet"></i><span class="kl-nav-text">BMHP &amp; Alat Medis</span>
         </a>
         <?php endif; ?>
 
         <?php
-        $sistemKeys = ['sistem_cabang', 'sistem_users', 'sistem_rbac', 'audit_logs'];
+        $sistemKeys = ['sistem_cabang', 'bridging', 'sistem_users', 'sistem_rbac', 'audit_logs'];
         $showSistem = can_any_menu($sistemKeys);
         ?>
-        <?php if (can_menu('master_pasien') || can_menu('master_klinik') || $showSistem): ?>
+        <?php if (can_menu('master_pasien') || can_menu('paket_perawatan') || can_menu('master_klinik') || $showSistem): ?>
         <div class="kl-nav-section">Data &amp; Pengaturan</div>
         <?php endif; ?>
 
@@ -244,7 +256,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         </a>
         <?php endif; ?>
 
-        <?php if (can_any_menu(['registrasi', 'kasir', 'master_klinik'])): ?>
+        <?php if (can_menu('paket_perawatan')): ?>
         <a href="<?= base_url('paket-perawatan') ?>" class="kl-nav-link <?= $isActive('paket-perawatan') ?>">
             <i class="bi bi-award kl-ic-amber"></i><span class="kl-nav-text">Paket &amp; Membership</span>
         </a>
@@ -266,6 +278,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
                 <a href="<?= base_url('master/tindakan') ?>" class="kl-sub-link <?= $isActive('master/tindakan') ?>"><i class="bi bi-bandaid kl-ic-amber"></i>Tindakan &amp; Tarif</a>
                 <a href="<?= base_url('master/lab') ?>" class="kl-sub-link <?= $isActive('master/lab') ?>"><i class="bi bi-eyedropper kl-ic-violet"></i>Master Lab</a>
                 <a href="<?= base_url('master/icd') ?>" class="kl-sub-link <?= $isActive('master/icd') ?>"><i class="bi bi-journal-medical kl-ic-sky"></i>Master ICD-10 &amp; 9</a>
+                <a href="<?= base_url('master/shift') ?>" class="kl-sub-link <?= $isActive('master/shift') ?>"><i class="bi bi-clock-history kl-ic-emerald"></i>Master Shift Kasir</a>
             </div>
         </div>
         <?php endif; ?>
@@ -286,6 +299,8 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
                 <?php if ($role === 'admin' && (string) session()->get('tenant_db') === ''): ?>
                 <a href="<?= base_url('tenants') ?>" class="kl-sub-link <?= $isActive('tenants') ?>"><i class="bi bi-buildings kl-ic-amber"></i>Manajemen Tenant (SaaS)</a>
                 <?php endif; ?>
+                <?php endif; ?>
+                <?php if (can_menu('bridging')): ?>
                 <a href="<?= base_url('bridging') ?>" class="kl-sub-link <?= $isActive('bridging') ?>"><i class="bi bi-cloud-check kl-ic-cyan"></i>Bridging SATUSEHAT &amp; BPJS</a>
                 <?php endif; ?>
                 <?php if (can_menu('sistem_users')): ?>
@@ -475,7 +490,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
                 <?php if (can_menu('dashboard')): ?>
                     <a href="<?= base_url('dashboard') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-grid-1x2-fill kl-cmd-icon"></i><span class="fw-semibold">Dashboard Utama</span></span><small class="text-muted">Ringkasan</small></a>
                 <?php endif; ?>
-                <?php if (can_any_menu(['registrasi', 'antrian_rj'])): ?>
+                <?php if (can_menu('janji_temu')): ?>
                     <a href="<?= base_url('janji-temu') ?>" class="kl-cmd-item"><span class="d-flex align-items-center gap-2"><i class="bi bi-calendar2-check kl-cmd-icon"></i><span class="fw-semibold">Janji Temu &amp; Pengingat WA</span></span><small class="text-muted">Pelayanan</small></a>
                 <?php endif; ?>
                 <?php if (can_menu('antrian_rj')): ?>
@@ -520,7 +535,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="<?= base_url('assets/js/klinik.js?v=5') ?>"></script>
+<script src="<?= base_url('assets/js/klinik.js?v=7') ?>"></script>
 
 <script>
     <?php if (session()->getFlashdata('success')): ?>

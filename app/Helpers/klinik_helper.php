@@ -163,6 +163,7 @@ if (! function_exists('payment_status_badge')) {
     {
         return match ($status) {
             'belum_bayar' => '<span class="badge badge-rose">Belum Bayar</span>',
+            'cicilan'     => '<span class="badge badge-amber">Cicilan</span>',
             'lunas'       => '<span class="badge badge-emerald">Lunas</span>',
             'klaim_bpjs'  => '<span class="badge badge-teal">Klaim BPJS</span>',
             'batal'       => '<span class="badge bg-secondary">Batal</span>',

@@ -6,6 +6,47 @@ use App\Libraries\BillingService;
 
 class RmeController extends BaseController
 {
+    private function isReadOnlyForVisit(array $visit): bool
+    {
+        if ($this->session->get('role') !== 'dokter') {
+            return false;
+        }
+        $myDocs = $this->db->table('doctors')
+            ->select('id')
+            ->where('branch_id', $this->branchId())
+            ->where('user_id', (int) $this->session->get('user_id'))
+            ->where('is_active', 1)
+            ->get()
+            ->getResultArray();
+        if ($myDocs === []) {
+            return true;
+        }
+        $myIds = array_map(static fn ($r) => (int) $r['id'], $myDocs);
+        return ! in_array((int) ($visit['doctor_id'] ?? 0), $myIds, true);
+    }
+
+    private function denyIfReadOnly(array $visit)
+    {
+        if ($this->isReadOnlyForVisit($visit)) {
+            return $this->jsonError('Mode Baca-Saja: Anda hanya dapat melihat RME pasien milik dokter lain.', 403);
+        }
+        return null;
+    }
+
+    private function denyIfReadOnlyByVisitId(int $visitId)
+    {
+        $v = $this->db->table('visits')
+            ->select('id, doctor_id')
+            ->where('id', $visitId)
+            ->where('branch_id', $this->branchId())
+            ->get()
+            ->getRowArray();
+        if ($v && $this->isReadOnlyForVisit($v)) {
+            return $this->jsonError('Mode Baca-Saja: Anda hanya dapat melihat RME pasien milik dokter lain.', 403);
+        }
+        return null;
+    }
+
     public function index()
     {
         $branchId  = $this->branchId();
@@ -44,6 +85,18 @@ class RmeController extends BaseController
             $builder->where('v.visit_type', $visitType);
         } elseif (! $isIgd) {
             $builder->where('v.visit_type !=', 'igd');
+        }
+
+        if ($this->session->get('role') === 'dokter' && (string) $this->request->getGet('scope') !== 'all') {
+            $loggedDoctor = $this->db->table('doctors')
+                ->where('branch_id', $branchId)
+                ->where('user_id', (int) $this->session->get('user_id'))
+                ->where('is_active', 1)
+                ->get()
+                ->getRowArray();
+            if ($loggedDoctor) {
+                $builder->where('v.doctor_id', (int) $loggedDoctor['id']);
+            }
         }
 
         if ($visitType === 'igd') {
@@ -86,8 +139,10 @@ class RmeController extends BaseController
             return redirect()->to('/dashboard')->with('error', 'Akses ditolak: peran Anda tidak memiliki hak akses RME untuk jenis layanan ini.');
         }
 
-        // Auto transition status from menunggu/dipanggil to diperiksa when clinical staff opens RME
-        if (in_array($visit['queue_status'], ['menunggu', 'dipanggil'], true)) {
+        $isReadOnly = $this->isReadOnlyForVisit($visit);
+
+        // Auto transition status from menunggu/dipanggil to diperiksa when clinical staff opens RME (not in read-only mode)
+        if (! $isReadOnly && in_array($visit['queue_status'], ['menunggu', 'dipanggil'], true)) {
             $now = date('Y-m-d H:i:s');
             $this->db->table('visits')->where('id', $visitId)->update([
                 'queue_status' => 'diperiksa',
@@ -244,6 +299,7 @@ class RmeController extends BaseController
             'labTests'            => $labTests,
             'letters'             => $letters,
             'mediaList'           => $this->getPatientMedia((int) $visit['patient_id']),
+            'isReadOnly'          => $isReadOnly,
         ]));
     }
 
@@ -305,6 +361,9 @@ class RmeController extends BaseController
 
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
+        }
+        if ($resp = $this->denyIfReadOnly($visit)) {
+            return $resp;
         }
 
         $existing = $this->db->table('rme_assessments')->where('visit_id', $visitId)->get()->getRowArray();
@@ -472,6 +531,9 @@ class RmeController extends BaseController
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
         }
+        if ($resp = $this->denyIfReadOnly($visit)) {
+            return $resp;
+        }
 
         $cpptId = (int) $this->request->getPost('cppt_id');
         $existing = null;
@@ -607,6 +669,9 @@ class RmeController extends BaseController
         if (! $cppt) {
             return $this->jsonError('CPPT tidak ditemukan.', 404);
         }
+        if ($resp = $this->denyIfReadOnlyByVisitId((int) $cppt['visit_id'])) {
+            return $resp;
+        }
         if ($cppt['status'] === 'final') {
             return $this->jsonError('CPPT berstatus FINAL tidak boleh dihapus! Gunakan Addendum untuk revisi.', 403);
         }
@@ -632,6 +697,9 @@ class RmeController extends BaseController
 
     public function addAddendum(int $visitId)
     {
+        if ($resp = $this->denyIfReadOnlyByVisitId($visitId)) {
+            return $resp;
+        }
         $targetTable = (string) $this->request->getPost('target_table');
         $targetId    = (int) $this->request->getPost('target_id');
         $reason      = trim((string) $this->request->getPost('reason'));
@@ -686,6 +754,9 @@ class RmeController extends BaseController
 
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
+        }
+        if ($resp = $this->denyIfReadOnly($visit)) {
+            return $resp;
         }
 
         $itemsInput = $this->request->getPost('items');
@@ -827,6 +898,9 @@ class RmeController extends BaseController
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
         }
+        if ($resp = $this->denyIfReadOnly($visit)) {
+            return $resp;
+        }
         if ((new BillingService())->isInvoiceSettled($visitId)) {
             return $this->jsonError('Tagihan kunjungan ini sudah LUNAS / KLAIM BPJS. Lakukan Void Pembayaran di Kasir terlebih dahulu sebelum menambah order laboratorium baru.', 403);
         }
@@ -911,6 +985,9 @@ class RmeController extends BaseController
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
         }
+        if ($resp = $this->denyIfReadOnly($visit)) {
+            return $resp;
+        }
 
         $now = date('Y-m-d H:i:s');
         $this->db->table('visits')->where('id', $visitId)->update([
@@ -921,7 +998,11 @@ class RmeController extends BaseController
 
         $this->audit->log('FINISH_EXAM', 'visits', $visitId, 'Menyelesaikan pemeriksaan pasien ' . $visit['no_registrasi']);
 
-        return $this->jsonSuccess('Pemeriksaan selesai. Pasien diarahkan ke Farmasi / Kasir.');
+        $redirectUrl = base_url('antrian?type=' . ($visit['visit_type'] === 'igd' ? 'igd' : 'rawat_jalan'));
+
+        return $this->jsonSuccess('Pemeriksaan selesai. Pasien diarahkan ke Farmasi / Kasir.', [
+            'redirect_url' => $redirectUrl,
+        ]);
     }
 
     public function attachment(int $visitId, string $fileId)
@@ -1020,6 +1101,9 @@ class RmeController extends BaseController
 
         if (! $visit) {
             return $this->jsonError('Kunjungan tidak ditemukan.', 404);
+        }
+        if ($resp = $this->denyIfReadOnly($visit)) {
+            return $resp;
         }
 
         $type = (string) $this->request->getPost('letter_type');
@@ -1175,6 +1259,9 @@ class RmeController extends BaseController
         if (! $visit) {
             return $this->jsonError('Data kunjungan tidak ditemukan.', 404);
         }
+        if ($resp = $this->denyIfReadOnly($visit)) {
+            return $resp;
+        }
 
         $file = $this->request->getFile('media_file');
         if (! $file || ! $file->isValid() || $file->hasMoved()) {
@@ -1269,6 +1356,12 @@ class RmeController extends BaseController
 
         if (! $media) {
             return $this->jsonError('Media tidak ditemukan.', 404);
+        }
+        if (! empty($media['visit_id']) && ($resp = $this->denyIfReadOnlyByVisitId((int) $media['visit_id']))) {
+            return $resp;
+        }
+        if ($this->session->get('role') === 'dokter' && empty($media['visit_id'])) {
+            return $this->jsonError('Mode Baca-Saja: Anda tidak memiliki izin menghapus media ini.', 403);
         }
 
         $fullPath = WRITEPATH . 'uploads/' . ltrim($media['file_path'], '/');

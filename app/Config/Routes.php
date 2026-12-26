@@ -16,6 +16,7 @@ $routes->get('logout', 'AuthController::logout');
 $routes->get('health', 'TenantController::healthCheck');
 $routes->get('antrian/display', 'QueueController::display');
 $routes->get('antrian/display-data', 'QueueController::displayData');
+$routes->get('jadwal-dokter/display', 'QueueController::doctorScheduleDisplay');
 $routes->get('antrian/cek', 'QueueController::publicCheck');
 $routes->get('antrian/kiosk', 'QueueController::kiosk');
 $routes->get('antrian/kiosk/lookup', 'QueueController::kioskLookup');
@@ -43,7 +44,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     });
 
     // Janji Temu & Pengingat WhatsApp
-    $routes->group('janji-temu', ['filter' => 'role:perm.registrasi,perm.antrian_rj'], static function ($routes) {
+    $routes->group('janji-temu', ['filter' => 'role:perm.janji_temu'], static function ($routes) {
         $routes->get('/', 'AppointmentController::index');
         $routes->post('store', 'AppointmentController::store');
         $routes->post('status/(:num)', 'AppointmentController::updateStatus/$1');
@@ -132,10 +133,12 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('shift/open', 'CashierController::openShift');
         $routes->post('shift/close/(:num)', 'CashierController::closeShift/$1');
         $routes->get('shift/print/(:num)', 'CashierController::shiftPrint/$1');
+        $routes->get('laporan-shift', 'CashierController::shiftReport');
+        $routes->get('laporan-shift/export', 'CashierController::shiftReportExport');
     });
 
     // Inventaris BMHP, Alkes & Kalibrasi Alat Medis
-    $routes->group('inventaris-medis', ['filter' => 'role:perm.farmasi_obat,perm.master_klinik'], static function ($routes) {
+    $routes->group('inventaris-medis', ['filter' => 'role:perm.inventaris_medis'], static function ($routes) {
         $routes->get('/', 'MedicalAssetController::index');
         $routes->post('bmhp/store', 'MedicalAssetController::storeConsumable');
         $routes->post('bmhp/adjust/(:num)', 'MedicalAssetController::adjustConsumable/$1');
@@ -164,7 +167,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     });
 
     // Bridging SATUSEHAT & BPJS PCare
-    $routes->group('bridging', ['filter' => 'role:perm.sistem_cabang'], static function ($routes) {
+    $routes->group('bridging', ['filter' => 'role:perm.bridging'], static function ($routes) {
         $routes->get('/', 'BridgingController::index');
         $routes->post('satusehat/save', 'BridgingController::saveSatuSehat');
         $routes->post('satusehat/test', 'BridgingController::testSatuSehat');
@@ -176,7 +179,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     });
 
     // Paket Perawatan & Membership Pasien
-    $routes->group('paket-perawatan', ['filter' => 'role:perm.registrasi,perm.kasir,perm.master_klinik'], static function ($routes) {
+    $routes->group('paket-perawatan', ['filter' => 'role:perm.paket_perawatan'], static function ($routes) {
         $routes->get('/', 'PackageController::index');
         $routes->post('store', 'PackageController::storePackage');
         $routes->post('assign', 'PackageController::assignToPatient');
@@ -184,7 +187,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     });
 
     // Keuangan Operasional, Shift Staf & Komisi Asisten
-    $routes->group('keuangan-operasional', ['filter' => 'role:perm.kasir,perm.laporan,perm.sistem_cabang'], static function ($routes) {
+    $routes->group('keuangan-operasional', ['filter' => 'role:perm.keuangan_operasional'], static function ($routes) {
         $routes->get('/', 'FinanceOpsController::index');
         $routes->post('expense/store', 'FinanceOpsController::storeExpense');
         $routes->post('expense/delete/(:num)', 'FinanceOpsController::deleteExpense/$1');
@@ -227,6 +230,10 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->get('lab', 'MasterController::lab', ['filter' => 'role:perm.master_klinik']);
         $routes->post('lab/store', 'MasterController::labStore', ['filter' => 'role:perm.master_klinik']);
         $routes->post('lab/update/(:num)', 'MasterController::labUpdate/$1', ['filter' => 'role:perm.master_klinik']);
+
+        $routes->get('shift', 'MasterController::shift', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('shift/store', 'MasterController::shiftStore', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('shift/update/(:num)', 'MasterController::shiftUpdate/$1', ['filter' => 'role:perm.master_klinik']);
 
         $routes->get('cabang', 'MasterController::cabang', ['filter' => 'role:perm.sistem_cabang']);
         $routes->post('cabang/store', 'MasterController::cabangStore', ['filter' => 'role:perm.sistem_cabang']);

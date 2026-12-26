@@ -193,6 +193,13 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
                     <?php endif; ?>
 
                     <?php if (! $isSettled): ?>
+                        <?php $hasActiveShift = ! empty($activeShift); ?>
+                        <?php if (! $hasActiveShift): ?>
+                            <div class="alert alert-warning small py-2 mb-3">
+                                <i class="bi bi-lock-fill me-1"></i>
+                                <strong>Shift Kasir belum dibuka.</strong> Pembayaran dinonaktifkan sampai Anda membuka shift kasir.
+                            </div>
+                        <?php endif; ?>
                         <form action="<?= base_url('kasir/pay/' . (int) $invoice['id']) ?>" method="post" class="js-kasir-pay-form">
                             <?= csrf_field() ?>
                             <div class="mb-2">
@@ -238,14 +245,14 @@ $baseNonCovered = (float) ($invoice['subtotal'] - $invoice['bpjs_covered_total']
                                 <strong class="fs-5 tabular-nums text-emerald js-disp-change">Rp 0</strong>
                             </div>
 
-                            <button type="submit" class="btn btn-teal w-100 py-2 fw-semibold js-btn-pay-submit">
-                                <i class="bi bi-check2-circle me-1"></i>Selesaikan Pelunasan
+                            <button type="submit" class="btn btn-teal w-100 py-2 fw-semibold js-btn-pay-submit" <?= ! $hasActiveShift ? 'disabled' : '' ?>>
+                                <i class="bi bi-check2-circle me-1"></i><?= $hasActiveShift ? 'Selesaikan Pelunasan' : 'Terkunci (Buka Shift Dulu)' ?>
                             </button>
                         </form>
 
                         <!-- Pembayaran Bertahap / Cicilan (DP) -->
                         <div class="mt-3 pt-3 border-top">
-                            <button class="btn btn-outline-teal btn-sm w-100" type="button" data-bs-toggle="collapse" data-bs-target="#collapseInstallmentForm">
+                            <button class="btn btn-outline-teal btn-sm w-100" type="button" data-bs-toggle="collapse" data-bs-target="#collapseInstallmentForm" <?= ! $hasActiveShift ? 'disabled' : '' ?>>
                                 <i class="bi bi-calendar2-range me-1"></i>Bayar Bertahap / Cicilan (DP)
                             </button>
                             <div class="collapse mt-2" id="collapseInstallmentForm">

@@ -3,6 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <title>Kartu Pasien — <?= esc($patient['no_rm']) ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/favicon.svg?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="64x64" href="<?= base_url('assets/img/favicon.png?v=2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <style>
         body { background: #f8fafc; font-family: 'Segoe UI', Arial, sans-serif; padding: 20px; color: #0f172a; }

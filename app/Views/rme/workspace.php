@@ -53,16 +53,35 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
             <button type="button" class="btn btn-outline-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalHistory">
                 <i class="bi bi-clock-history me-1"></i>Riwayat Kunjungan (<?= count($historyVisits) ?>)
             </button>
-            <?php if ($visit['queue_status'] !== 'selesai'): ?>
+            <?php if (! empty($isReadOnly)): ?>
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle py-2 px-3">
+                    <i class="bi bi-eye me-1"></i>Mode Baca-Saja (Dokter Lain)
+                </span>
+                <a href="<?= base_url('antrian?type=' . ($visit['visit_type'] === 'igd' ? 'igd' : 'rawat_jalan')) ?>" class="btn btn-outline-teal btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i>Kembali ke Antrian
+                </a>
+            <?php elseif ($visit['queue_status'] !== 'selesai'): ?>
                 <button type="button" class="btn btn-success btn-sm" id="btnFinishVisit">
                     <i class="bi bi-check2-circle me-1"></i>Selesai Periksa
                 </button>
             <?php else: ?>
                 <span class="badge badge-emerald py-2 px-3"><i class="bi bi-check-all me-1"></i>Pemeriksaan Selesai</span>
+                <a href="<?= base_url('antrian?type=' . ($visit['visit_type'] === 'igd' ? 'igd' : 'rawat_jalan')) ?>" class="btn btn-outline-teal btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i>Kembali ke Antrian
+                </a>
             <?php endif; ?>
         </div>
     </div>
 </div>
+
+<?php if (! empty($isReadOnly)): ?>
+<div class="alert alert-warning border-warning-subtle small py-2 mb-3 d-flex align-items-center gap-2">
+    <i class="bi bi-shield-lock-fill fs-6"></i>
+    <div>
+        <strong>Mode Baca-Saja (Read-Only):</strong> Pasien ini ditangani oleh <strong><?= esc($visit['doctor_name']) ?></strong>. Anda hanya dapat melihat riwayat dan catatan RME tanpa mengubah data atau menyelesaikan pemeriksaan.
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- RME NAVIGATION TABS -->
 <ul class="nav kl-rme-tabs" id="rmeTabs" role="tablist">
@@ -1920,7 +1939,8 @@ $('#btnFinishVisit').on('click', function () {
             $.post('<?= base_url('rme/visit/' . (int) $visit['id'] . '/finish') ?>')
                 .done(res => {
                     KlinikUI.toastSuccess(res.message);
-                    setTimeout(() => location.reload(), 700);
+                    const targetUrl = res.data?.redirect_url || '<?= base_url('antrian?type=' . ($visit['visit_type'] === 'igd' ? 'igd' : 'rawat_jalan')) ?>';
+                    setTimeout(() => { window.location.href = targetUrl; }, 700);
                 })
                 .fail(xhr => KlinikUI.toastError(xhr.responseJSON?.message || 'Gagal menyelesaikan kunjungan.'));
         }
@@ -2425,5 +2445,17 @@ $('#btnFinishVisit').on('click', function () {
         });
     }
 })();
+<?php if (! empty($isReadOnly)): ?>
+(function () {
+    const $tabContent = $('#rmeTabContent, .kl-rme-tab-content, .tab-content');
+    $tabContent.find('input, select, textarea').prop('disabled', true);
+    $tabContent.find('button[type="submit"], .js-save-assessment, .js-save-cppt, .js-add-addendum, #btnAddResepRow, #btnAddLabRow, #btnUploadMedia, #btnClearSig, #btnSaveAddendum, .js-del-cppt, .js-del-media, .js-remove-resep, .js-copy-assessment, .js-copy-odontogram, .odontogram-mode-btn').hide();
+    $tabContent.find('.js-tooth-btn').css('pointer-events', 'none');
+    $tabContent.find('form').on('submit', function (e) {
+        e.preventDefault();
+        return false;
+    });
+})();
+<?php endif; ?>
 </script>
 <?= $this->endSection() ?>

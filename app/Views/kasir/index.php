@@ -2,7 +2,7 @@
 
 <?= $this->section('content') ?>
 <?php
-$invCounts = ['all' => count($invoices), 'belum_bayar' => 0, 'lunas' => 0, 'klaim_bpjs' => 0];
+$invCounts = ['all' => count($invoices), 'belum_bayar' => 0, 'cicilan' => 0, 'lunas' => 0, 'klaim_bpjs' => 0];
 foreach ($invoices as $invRow) {
     $st = $invRow['status'];
     if (isset($invCounts[$st])) {
@@ -21,6 +21,9 @@ foreach ($invoices as $invRow) {
                 <button type="button" class="kl-filter-pill <?= $statusFilter === 'belum_bayar' ? 'active' : '' ?>" data-status="belum_bayar">
                     Belum Bayar <span class="kl-filter-count"><?= $invCounts['belum_bayar'] ?></span>
                 </button>
+                <button type="button" class="kl-filter-pill <?= $statusFilter === 'cicilan' ? 'active' : '' ?>" data-status="cicilan">
+                    Cicilan <span class="kl-filter-count"><?= $invCounts['cicilan'] ?></span>
+                </button>
                 <button type="button" class="kl-filter-pill <?= $statusFilter === 'lunas' ? 'active' : '' ?>" data-status="lunas">
                     Lunas <span class="kl-filter-count"><?= $invCounts['lunas'] ?></span>
                 </button>
@@ -32,22 +35,41 @@ foreach ($invoices as $invRow) {
         <div class="d-flex flex-wrap align-items-center gap-2">
             <?php if (! empty($activeShift)): ?>
                 <span class="badge badge-emerald py-2 px-2 tabular-nums">
-                    <i class="bi bi-clock me-1"></i>Shift Aktif: <?= esc($activeShift['cashier_name']) ?> &bull; Tunai: <?= format_rupiah($shiftCashTotal ?? 0) ?>
+                    <i class="bi bi-clock me-1"></i><?= ! empty($activeShift['shift_name']) ? esc($activeShift['shift_name']) . ' &bull; ' : 'Shift Aktif: ' ?><?= esc($activeShift['cashier_name']) ?> &bull; Tunai: <?= format_rupiah($shiftCashTotal ?? 0) ?>
                 </span>
-                <button type="button" class="btn btn-outline-danger btn-sm" data-bs-toggle="modal" data-bs-target="#modalCloseShift">
-                    <i class="bi bi-door-closed me-1"></i>Tutup Shift
-                </button>
-            <?php else: ?>
-                <button type="button" class="btn btn-outline-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalOpenShift">
-                    <i class="bi bi-door-open me-1"></i>Buka Shift Kasir
-                </button>
             <?php endif; ?>
-            <button type="button" class="btn btn-light btn-sm border" data-bs-toggle="modal" data-bs-target="#modalShiftHistory">
-                <i class="bi bi-journal-check me-1"></i>Riwayat Shift
-            </button>
+            <div class="kl-soft-action-group">
+                <?php if (! empty($activeShift)): ?>
+                    <button type="button" class="kl-soft-action-btn is-danger" data-bs-toggle="modal" data-bs-target="#modalCloseShift">
+                        <i class="bi bi-door-closed"></i>Tutup Shift
+                    </button>
+                <?php else: ?>
+                    <button type="button" class="kl-soft-action-btn is-primary" data-bs-toggle="modal" data-bs-target="#modalOpenShift">
+                        <i class="bi bi-door-open"></i>Buka Shift Kasir
+                    </button>
+                <?php endif; ?>
+                <button type="button" class="kl-soft-action-btn" data-bs-toggle="modal" data-bs-target="#modalShiftHistory">
+                    <i class="bi bi-journal-check"></i>Riwayat Shift
+                </button>
+                <a href="<?= base_url('kasir/laporan-shift') ?>" class="kl-soft-action-btn">
+                    <i class="bi bi-file-earmark-bar-graph"></i>Laporan Per Shift
+                </a>
+            </div>
         </div>
     </div>
 </div>
+
+<?php if (empty($activeShift)): ?>
+<div class="alert alert-warning border-warning-subtle d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="small">
+        <i class="bi bi-lock-fill me-2"></i>
+        <strong>Shift Kasir Belum Dibuka!</strong> Pembayaran tagihan pasien tidak dapat diproses sebelum Anda membuka shift kasir terlebih dahulu.
+    </div>
+    <button type="button" class="btn btn-warning btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#modalOpenShift">
+        <i class="bi bi-door-open me-1"></i>Buka Shift Kasir Sekarang
+    </button>
+</div>
+<?php endif; ?>
 
 <div class="kl-card">
     <div class="kl-card-header">
@@ -98,12 +120,22 @@ foreach ($invoices as $invRow) {
                                 <td><?= payment_status_badge($inv['status']) ?></td>
                                 <td class="text-end">
                                     <div class="btn-group btn-group-sm">
-                                        <button type="button"
-                                            class="btn btn-teal js-open-kasir-detail"
-                                            data-url="<?= base_url('kasir/detail/' . (int) $inv['id'] . '?modal=1') ?>"
-                                            data-invoice-no="<?= esc($inv['invoice_no']) ?>">
-                                            <i class="bi bi-receipt-cutoff me-1"></i><?= $inv['status'] === 'belum_bayar' ? 'Bayar / Proses' : 'Detail' ?>
-                                        </button>
+                                        <?php $isUnpaidOrCicilan = in_array($inv['status'], ['belum_bayar', 'cicilan'], true); ?>
+                                        <?php if ($isUnpaidOrCicilan && empty($activeShift)): ?>
+                                            <button type="button"
+                                                class="btn btn-secondary js-kasir-need-shift"
+                                                data-invoice-no="<?= esc($inv['invoice_no']) ?>"
+                                                title="Buka Shift Kasir terlebih dahulu untuk memproses pembayaran">
+                                                <i class="bi bi-lock me-1"></i>Bayar / Proses
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="button"
+                                                class="btn btn-teal js-open-kasir-detail"
+                                                data-url="<?= base_url('kasir/detail/' . (int) $inv['id'] . '?modal=1') ?>"
+                                                data-invoice-no="<?= esc($inv['invoice_no']) ?>">
+                                                <i class="bi bi-receipt-cutoff me-1"></i><?= $isUnpaidOrCicilan ? 'Bayar / Proses' : 'Detail' ?>
+                                            </button>
+                                        <?php endif; ?>
                                         <?php if (in_array($inv['status'], ['lunas', 'klaim_bpjs'], true)): ?>
                                             <button type="button"
                                                 class="btn btn-light border js-open-kwitansi"
@@ -125,7 +157,7 @@ foreach ($invoices as $invRow) {
 </div>
 
 <!-- Modal Detail & Pembayaran Kasir -->
-<div class="modal fade" id="modalKasirDetail" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modalKasirDetail" tabindex="-1" data-bs-focus="false" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
@@ -178,12 +210,31 @@ foreach ($invoices as $invRow) {
             </div>
             <div class="modal-body">
                 <div class="mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-semibold mb-0">Pilih Shift <span class="text-danger">*</span></label>
+                        <?php if (can_menu('master_klinik')): ?>
+                            <a href="<?= base_url('master/shift') ?>" target="_blank" class="small text-decoration-none text-teal">+ Master Shift</a>
+                        <?php endif; ?>
+                    </div>
+                    <select name="shift_master_id" id="openShiftMasterSelect" class="form-select form-select-sm" required>
+                        <option value="">-- Pilih Shift --</option>
+                        <?php foreach ($shiftMasters ?? [] as $sm): ?>
+                            <?php $label = $sm['name'] . ' (' . substr($sm['start_time'], 0, 5) . ' - ' . substr($sm['end_time'], 0, 5) . ')'; ?>
+                            <option value="<?= (int) $sm['id'] ?>"
+                                data-cash="<?= (int) $sm['default_opening_cash'] ?>"
+                                data-label="<?= esc($label) ?>">
+                                <?= esc($label) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="mb-2">
                     <label class="form-label small fw-semibold">Modal Awal Laci Kas (Rp)</label>
-                    <input type="number" name="opening_cash" class="form-control tabular-nums" value="200000" min="0" required>
+                    <input type="number" name="opening_cash" id="openShiftCashInput" class="form-control tabular-nums" value="200000" min="0" required>
                 </div>
                 <div>
                     <label class="form-label small fw-semibold">Catatan</label>
-                    <input type="text" name="notes" class="form-control form-control-sm" placeholder="Shift Pagi / Sore">
+                    <input type="text" name="notes" id="openShiftNotesInput" class="form-control form-control-sm" placeholder="Otomatis terisi dari shift atau tambah catatan...">
                 </div>
             </div>
             <div class="modal-footer">
@@ -279,7 +330,7 @@ foreach ($invoices as $invRow) {
 (function ($) {
     const $modalEl = $('#modalKasirDetail');
     const $modalBody = $('#kasirModalBody');
-    const modalInstance = new bootstrap.Modal($modalEl[0]);
+    const modalInstance = new bootstrap.Modal($modalEl[0], { focus: false });
     const $kwitansiModalEl = $('#modalKwitansi');
     const kwitansiModal = new bootstrap.Modal($kwitansiModalEl[0]);
     let currentDetailUrl = '';
@@ -320,6 +371,30 @@ foreach ($invoices as $invRow) {
                 $modalBody.html('<div class="alert alert-danger mb-0">' + msg + '</div>');
             });
     }
+
+    $('#openShiftMasterSelect').on('change', function () {
+        const opt = this.options[this.selectedIndex];
+        if (!opt || !opt.value) return;
+        if (opt.dataset.cash) $('#openShiftCashInput').val(opt.dataset.cash);
+        if (opt.dataset.label) $('#openShiftNotesInput').val(opt.dataset.label);
+    });
+
+    $(document).on('click', '.js-kasir-need-shift', function () {
+        Swal.fire({
+            icon: 'warning',
+            title: 'Shift Kasir Belum Dibuka',
+            text: 'Silakan buka shift kasir terlebih dahulu sebelum memproses pembayaran.',
+            showCancelButton: true,
+            confirmButtonColor: '#0f766e',
+            confirmButtonText: 'Buka Shift Kasir',
+            cancelButtonText: 'Tutup'
+        }).then((res) => {
+            if (res.isConfirmed) {
+                const modalEl = document.getElementById('modalOpenShift');
+                if (modalEl) new bootstrap.Modal(modalEl).show();
+            }
+        });
+    });
 
     $(document).on('click', '.js-open-kasir-detail', function () {
         const url = $(this).data('url');
@@ -365,6 +440,10 @@ foreach ($invoices as $invRow) {
             confirmButtonColor: '#e11d48',
             confirmButtonText: 'Ya, Void Pembayaran',
             cancelButtonText: 'Batal',
+            didOpen: () => {
+                const inp = Swal.getInput();
+                if (inp) setTimeout(() => inp.focus(), 50);
+            },
             inputValidator: (v) => (!v || !v.trim()) ? 'Alasan void wajib diisi!' : null
         }).then(function (result) {
             if (!result.isConfirmed) return;

@@ -7,9 +7,14 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
 <div class="kl-card">
     <div class="kl-card-header">
         <h6 class="mb-0 fw-bold"><i class="bi bi-heart-pulse text-teal me-2"></i>Daftar Dokter &amp; Jadwal Praktik</h6>
-        <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddDoctor">
-            <i class="bi bi-plus-lg me-1"></i>Tambah Dokter
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="<?= base_url('jadwal-dokter/display') ?>" target="_blank" class="btn btn-outline-teal btn-sm">
+                <i class="bi bi-tv me-1"></i>Display TV Jadwal Dokter
+            </a>
+            <button type="button" class="btn btn-teal btn-sm" data-bs-toggle="modal" data-bs-target="#modalAddDoctor">
+                <i class="bi bi-plus-lg me-1"></i>Tambah Dokter
+            </button>
+        </div>
     </div>
     <div class="kl-card-body">
         <div class="table-responsive">
@@ -31,8 +36,19 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
                         <tr>
                             <td class="fw-bold"><?= esc($d['code']) ?></td>
                             <td>
-                                <div class="fw-semibold"><?= esc($d['full_name']) ?></div>
-                                <small class="text-muted"><?= esc($d['specialization']) ?></small>
+                                <div class="d-flex align-items-center gap-2">
+                                    <?php if (! empty($d['photo_path'])): ?>
+                                        <img src="<?= base_url($d['photo_path']) ?>" alt="<?= esc($d['full_name']) ?>" class="rounded-circle border object-fit-cover flex-shrink-0" style="width:42px;height:42px;">
+                                    <?php else: ?>
+                                        <span class="rounded-circle bg-teal-subtle text-teal border border-teal-subtle d-inline-flex align-items-center justify-content-center fw-bold flex-shrink-0" style="width:42px;height:42px;font-size:0.85rem;">
+                                            <?= esc(mb_strtoupper(mb_substr(preg_replace('/^(dr\.?|drg\.?)\s*/i', '', $d['full_name']), 0, 2))) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                    <div>
+                                        <div class="fw-semibold"><?= esc($d['full_name']) ?></div>
+                                        <small class="text-muted"><?= esc($d['specialization']) ?></small>
+                                    </div>
+                                </div>
                             </td>
                             <td><span class="badge badge-teal"><?= esc($d['poly_name']) ?></span></td>
                             <td class="small">
@@ -76,7 +92,7 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
 <!-- Modal Add Doctor -->
 <div class="modal fade" id="modalAddDoctor" tabindex="-1">
     <div class="modal-dialog modal-lg">
-        <form action="<?= base_url('master/dokter/store') ?>" method="post" class="modal-content">
+        <form action="<?= base_url('master/dokter/store') ?>" method="post" enctype="multipart/form-data" class="modal-content">
             <?= csrf_field() ?>
             <div class="modal-header">
                 <h6 class="modal-title fw-bold">Tambah Dokter Baru</h6>
@@ -129,6 +145,10 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
                         <label class="form-label small fw-semibold">IHS Practitioner (SATUSEHAT)</label>
                         <input type="text" name="ihs_practitioner_id" class="form-control">
                     </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Foto Dokter <span class="text-muted fw-normal">(Opsional, PNG/JPG/WEBP maks 2MB untuk Display TV)</span></label>
+                        <input type="file" name="photo" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp">
+                    </div>
                 </div>
             </div>
             <div class="modal-footer">
@@ -142,7 +162,7 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
 <!-- Modal Edit Doctor -->
 <div class="modal fade" id="modalEditDoctor" tabindex="-1">
     <div class="modal-dialog modal-lg">
-        <form id="formEditDoctor" method="post" class="modal-content">
+        <form id="formEditDoctor" method="post" enctype="multipart/form-data" class="modal-content">
             <?= csrf_field() ?>
             <div class="modal-header">
                 <h6 class="modal-title fw-bold">Edit Data Dokter</h6>
@@ -194,6 +214,19 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
                     <div class="col-md-4">
                         <label class="form-label small fw-semibold">IHS Practitioner</label>
                         <input type="text" name="ihs_practitioner_id" id="ed_ihs_practitioner_id" class="form-control">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small fw-semibold">Foto Dokter <span class="text-muted fw-normal">(PNG/JPG/WEBP maks 2MB)</span></label>
+                        <div class="d-flex align-items-center gap-3">
+                            <img id="ed_photo_preview" src="" alt="Preview Foto" class="rounded-circle border object-fit-cover d-none" style="width:52px;height:52px;">
+                            <div class="flex-grow-1">
+                                <input type="file" name="photo" class="form-control form-control-sm" accept="image/png,image/jpeg,image/webp">
+                                <div class="form-check mt-1 d-none" id="ed_remove_photo_wrap">
+                                    <input class="form-check-input" type="checkbox" name="remove_photo" value="1" id="ed_remove_photo">
+                                    <label class="form-check-label small text-danger" for="ed_remove_photo">Hapus foto saat ini</label>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                     <div class="col-12">
                         <div class="form-check">
@@ -267,6 +300,14 @@ $(document).on('click', '.js-edit-doc', function () {
     $('#ed_str_number').val(d.str_number || '');
     $('#ed_ihs_practitioner_id').val(d.ihs_practitioner_id || '');
     $('#ed_is_active').prop('checked', parseInt(d.is_active) === 1);
+    $('#ed_remove_photo').prop('checked', false);
+    if (d.photo_path) {
+        $('#ed_photo_preview').attr('src', '<?= base_url() ?>' + d.photo_path).removeClass('d-none');
+        $('#ed_remove_photo_wrap').removeClass('d-none');
+    } else {
+        $('#ed_photo_preview').addClass('d-none').attr('src', '');
+        $('#ed_remove_photo_wrap').addClass('d-none');
+    }
     new bootstrap.Modal(document.getElementById('modalEditDoctor')).show();
 });
 

@@ -2,6 +2,27 @@
 
 <?= $this->section('content') ?>
 <?php $isIgdMode = ($visitType ?? 'rawat_jalan') === 'igd'; ?>
+<?php if (! empty($loggedDoctor)): ?>
+<div class="alert alert-teal bg-teal-subtle border border-teal-subtle d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 mb-3">
+    <div class="small text-dark">
+        <i class="bi bi-person-badge text-teal me-1"></i>
+        <?php if (empty($showAllDoctors)): ?>
+            Menampilkan <strong>Antrian Pasien Anda</strong> (<strong><?= esc($loggedDoctor['full_name']) ?></strong> &bull; <?= esc($loggedDoctor['specialization']) ?>).
+        <?php else: ?>
+            Menampilkan <strong>Semua Dokter</strong> pada poli.
+        <?php endif; ?>
+    </div>
+    <?php if (empty($showAllDoctors)): ?>
+        <a href="<?= base_url('antrian?type=' . urlencode($visitType) . '&date=' . urlencode($filterDate) . '&scope=all') ?>" class="btn btn-light btn-sm border">
+            <i class="bi bi-people me-1"></i>Lihat Semua Dokter
+        </a>
+    <?php else: ?>
+        <a href="<?= base_url('antrian?type=' . urlencode($visitType) . '&date=' . urlencode($filterDate)) ?>" class="btn btn-teal btn-sm">
+            <i class="bi bi-person-check me-1"></i>Fokus Pasien Saya
+        </a>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
 <div class="kl-card mb-3">
     <div class="kl-card-body py-3">
         <form method="get" action="<?= base_url('antrian') ?>" class="row g-3 align-items-end">

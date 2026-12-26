@@ -218,6 +218,52 @@
             });
         }
 
+        // Soft sliding indicator for segmented tabs (.kl-rme-tabs)
+        if (window.jQuery) {
+            $('.kl-rme-tabs').each(function () {
+                const $tabs = $(this);
+                if ($tabs.hasClass('has-indicator')) return;
+
+                const $indicator = $('<span class="kl-pill-indicator"></span>');
+                $tabs.prepend($indicator).addClass('has-indicator');
+
+                function moveTabIndicator($targetTab, instant) {
+                    if (!$targetTab || !$targetTab.length) return;
+                    const el = $targetTab[0];
+                    const li = el.closest('.nav-item') || el;
+                    const left = li === el ? el.offsetLeft : (li.offsetLeft + el.offsetLeft);
+                    const top  = li === el ? el.offsetTop : (li.offsetTop + el.offsetTop);
+                    if (instant) {
+                        $indicator.css('transition', 'none');
+                    }
+                    $indicator.css({
+                        width: el.offsetWidth + 'px',
+                        height: el.offsetHeight + 'px',
+                        transform: `translate3d(${left}px, ${top}px, 0)`
+                    });
+                    if (instant) {
+                        $indicator[0].offsetHeight;
+                        $indicator.css('transition', '');
+                    }
+                }
+
+                const $initialTab = $tabs.find('.nav-link.active').first();
+                moveTabIndicator($initialTab, true);
+
+                $tabs.on('shown.bs.tab', '.nav-link', function () {
+                    moveTabIndicator($(this), false);
+                });
+
+                $tabs.on('click', '.nav-link', function () {
+                    moveTabIndicator($(this), false);
+                });
+
+                $(window).on('resize', function () {
+                    moveTabIndicator($tabs.find('.nav-link.active').first(), true);
+                });
+            });
+        }
+
         // Confirm delete forms
         $(document).on('submit', 'form.js-confirm-delete', function (e) {
             const form = this;
@@ -262,5 +308,26 @@
             fetchNotifications();
             setInterval(fetchNotifications, 20000);
         }
+
+        // Smooth page transition on internal navigation
+        $(window).on('pageshow', function () {
+            $('.kl-content').removeClass('is-leaving');
+        });
+        $(document).on('click', 'a[href]', function (e) {
+            if (e.isDefaultPrevented() || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+            const a = this;
+            const href = a.getAttribute('href') || '';
+            if (!href || href.startsWith('#') || href.startsWith('javascript:') || a.target === '_blank' || a.hasAttribute('download')) return;
+            if (a.hasAttribute('data-bs-toggle') || /\/(export|backup|template|print|kwitansi)\b/i.test(href)) return;
+            if (a.origin !== window.location.origin) return;
+
+            const $content = $('.kl-content');
+            if (!$content.length) return;
+            e.preventDefault();
+            $content.addClass('is-leaving');
+            setTimeout(function () {
+                window.location.href = href;
+            }, 125);
+        });
     });
 })(jQuery);

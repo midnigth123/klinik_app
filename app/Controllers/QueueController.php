@@ -57,6 +57,20 @@ class QueueController extends BaseController
             $qBuilder->where('v.polyclinic_id', $polyId);
         }
 
+        $loggedDoctor   = null;
+        $showAllDoctors = (string) $this->request->getGet('scope') === 'all';
+        if ($this->session->get('role') === 'dokter') {
+            $loggedDoctor = $this->db->table('doctors')
+                ->where('branch_id', $branchId)
+                ->where('user_id', (int) $this->session->get('user_id'))
+                ->where('is_active', 1)
+                ->get()
+                ->getRowArray() ?: null;
+            if ($loggedDoctor && ! $showAllDoctors) {
+                $qBuilder->where('v.doctor_id', (int) $loggedDoctor['id']);
+            }
+        }
+
         if ($visitType === 'igd') {
             $qBuilder->orderBy("FIELD(v.triage_level, 'merah', 'kuning', 'hijau', 'hitam')", '', false);
         }
@@ -115,6 +129,8 @@ class QueueController extends BaseController
             'filterDate'      => $date,
             'filterPolyId'    => $polyId,
             'visitType'       => $visitType,
+            'loggedDoctor'    => $loggedDoctor,
+            'showAllDoctors'  => $showAllDoctors,
             'voiceEnabled'    => (int) ($setting['queue_voice_enabled'] ?? 1) === 1,
         ]));
     }
@@ -406,6 +422,81 @@ class QueueController extends BaseController
             'myVisit'       => $myVisit,
             'aheadCount'    => $aheadCount,
             'polySummary'   => $polySummary,
+        ]);
+    }
+
+    public function doctorScheduleDisplay()
+    {
+        $tenantCode = strtolower(trim((string) $this->request->getGet('tenant')));
+        if ($tenantCode !== '') {
+            \App\Libraries\TenantService::ensureTenantsTable();
+            $central = \App\Libraries\TenantService::connectCentral();
+            $tenant  = $central->table('tenants')->where('code', $tenantCode)->where('status', 'active')->get()->getRowArray();
+            if ($tenant) {
+                \App\Libraries\TenantService::switchToDatabase($tenant['db_name']);
+                $this->db = \Config\Database::connect();
+            }
+        }
+
+        $branch   = $this->resolveDisplayBranch();
+        $branchId = (int) $branch['id'];
+        $setting  = clinic_setting($branchId);
+
+        $doctors = $this->db->table('doctors d')
+            ->select('d.*, pol.name as poly_name, pol.queue_prefix')
+            ->join('polyclinics pol', 'pol.id = d.polyclinic_id')
+            ->where('d.branch_id', $branchId)
+            ->where('d.is_active', 1)
+            ->orderBy('pol.name', 'ASC')
+            ->orderBy('d.full_name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        $doctorIds = array_map(static fn ($r) => (int) $r['id'], $doctors);
+        $schedMap  = [];
+        if ($doctorIds !== []) {
+            $schedules = $this->db->table('doctor_schedules')
+                ->whereIn('doctor_id', $doctorIds)
+                ->where('is_active', 1)
+                ->orderBy('day_of_week', 'ASC')
+                ->orderBy('start_time', 'ASC')
+                ->get()
+                ->getResultArray();
+            foreach ($schedules as $s) {
+                $schedMap[(int) $s['doctor_id']][] = $s;
+            }
+        }
+
+        $todayDayNum = (int) date('N');
+        $nowTime     = date('H:i:s');
+        $todayDoctors = [];
+        foreach ($doctors as $doc) {
+            $docScheds = $schedMap[(int) $doc['id']] ?? [];
+            foreach ($docScheds as $sc) {
+                if ((int) $sc['day_of_week'] === $todayDayNum) {
+                    $status = 'akan_praktik';
+                    if ($nowTime >= $sc['start_time'] && $nowTime <= $sc['end_time']) {
+                        $status = 'sedang_praktik';
+                    } elseif ($nowTime > $sc['end_time']) {
+                        $status = 'selesai';
+                    }
+                    $todayDoctors[] = [
+                        'doctor'     => $doc,
+                        'schedule'   => $sc,
+                        'live_status'=> $status,
+                    ];
+                }
+            }
+        }
+
+        return view('antrian/doctor_schedule_display', [
+            'clinicSetting' => $setting,
+            'branch'        => $branch,
+            'tenantCode'    => $tenantCode,
+            'doctors'       => $doctors,
+            'schedMap'      => $schedMap,
+            'todayDoctors'  => $todayDoctors,
+            'todayDayNum'   => $todayDayNum,
         ]);
     }
 

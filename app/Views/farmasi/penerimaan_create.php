@@ -36,13 +36,25 @@
 
             <div class="row g-3 mb-3">
                 <div class="col-md-4">
-                    <label class="form-label small fw-semibold">Supplier / PBF <span class="text-danger">*</span></label>
-                    <input type="text" name="supplier_name" list="grnSuppliersList" class="form-control" value="<?= esc($selectedPo['supplier_name'] ?? '') ?>" required placeholder="PT Kimia Farma Trading">
-                    <datalist id="grnSuppliersList">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small fw-semibold mb-0">Supplier / PBF <span class="text-danger">*</span></label>
+                        <a href="<?= base_url('farmasi/supplier') ?>" target="_blank" class="small text-decoration-none text-teal">+ Master Supplier</a>
+                    </div>
+                    <?php
+                    $selectedSupplier = (string) ($selectedPo['supplier_name'] ?? '');
+                    $supplierNames    = array_map(static fn ($s) => (string) $s['name'], $suppliers ?? []);
+                    ?>
+                    <select name="supplier_name" class="form-select" required>
+                        <option value="">-- Pilih Supplier / PBF --</option>
+                        <?php if ($selectedSupplier !== '' && ! in_array($selectedSupplier, $supplierNames, true)): ?>
+                            <option value="<?= esc($selectedSupplier) ?>" selected><?= esc($selectedSupplier) ?></option>
+                        <?php endif; ?>
                         <?php foreach ($suppliers ?? [] as $sp): ?>
-                            <option value="<?= esc($sp['name']) ?>"></option>
+                            <option value="<?= esc($sp['name']) ?>" <?= $selectedSupplier === $sp['name'] ? 'selected' : '' ?>>
+                                <?= esc($sp['name']) ?><?= ! empty($sp['phone']) ? ' (' . esc($sp['phone']) . ')' : '' ?>
+                            </option>
                         <?php endforeach; ?>
-                    </datalist>
+                    </select>
                 </div>
                 <div class="col-md-4">
                     <label class="form-label small fw-semibold">No. Faktur / Surat Jalan Supplier</label>

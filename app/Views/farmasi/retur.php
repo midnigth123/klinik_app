@@ -29,12 +29,12 @@
                     </div>
                     <div class="mb-2 d-none" id="retSupplierWrap">
                         <label class="form-label small fw-semibold">Nama Supplier / PBF</label>
-                        <input type="text" name="supplier_name" list="retSupplierList" class="form-control form-control-sm" placeholder="Pilih / ketik supplier">
-                        <datalist id="retSupplierList">
+                        <select name="supplier_name" class="form-select form-select-sm">
+                            <option value="">-- Pilih Supplier / PBF --</option>
                             <?php foreach ($suppliers as $sp): ?>
-                                <option value="<?= esc($sp['name']) ?>"></option>
+                                <option value="<?= esc($sp['name']) ?>"><?= esc($sp['name']) ?></option>
                             <?php endforeach; ?>
-                        </datalist>
+                        </select>
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Pilih Batch Obat <span class="text-danger">*</span></label>

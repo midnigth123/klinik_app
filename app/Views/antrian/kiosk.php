@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?= csrf_hash() ?>">
     <title>Anjungan Mandiri (Kiosk) — <?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></title>
+    <link rel="icon" type="image/svg+xml" href="<?= base_url('assets/img/favicon.svg?v=2') ?>">
+    <link rel="icon" type="image/png" sizes="64x64" href="<?= base_url('assets/img/favicon.png?v=2') ?>">
+    <link rel="shortcut icon" href="<?= base_url('favicon.ico?v=2') ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -39,6 +42,11 @@
         }
         .btn-kiosk:hover { filter: brightness(1.06); color: #fff; }
         .tabular-nums { font-variant-numeric: tabular-nums; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #ffffff !important; padding: 0 !important; min-height: auto !important; }
+            .kiosk-card { box-shadow: none !important; border: none !important; padding: 12px !important; }
+        }
     </style>
 </head>
 <body>
@@ -118,7 +126,7 @@
             <div id="kioskQr" class="d-inline-block p-2 bg-white rounded border mb-2"></div>
             <div class="small text-muted">Scan QR untuk pantau antrian dari HP Anda</div>
         </div>
-        <div class="d-flex gap-2 justify-content-center mt-3">
+        <div class="d-flex gap-2 justify-content-center mt-3 no-print">
             <button type="button" onclick="window.print()" class="btn btn-outline-success px-4"><i class="bi bi-printer me-1"></i>Cetak Tiket</button>
             <button type="button" onclick="location.reload()" class="btn btn-kiosk px-4">Selesai / Pasien Berikutnya</button>
         </div>

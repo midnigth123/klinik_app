@@ -3,11 +3,23 @@
 namespace App\Controllers;
 
 use App\Libraries\BillingService;
+use App\Libraries\ShiftMasterService;
 
 class CashierController extends BaseController
 {
+    private function getActiveShift(): ?array
+    {
+        return $this->db->table('cashier_shifts')
+            ->where('branch_id', $this->branchId())
+            ->where('status', 'open')
+            ->orderBy('id', 'DESC')
+            ->get()
+            ->getRowArray() ?: null;
+    }
+
     public function index()
     {
+        $this->ensureInstallmentsTable();
         $branchId = $this->branchId();
         $status   = (string) $this->request->getGet('status');
 
@@ -19,7 +31,7 @@ class CashierController extends BaseController
             ->where('inv.branch_id', $branchId);
 
         $invoices = $builder
-            ->orderBy("FIELD(inv.status, 'belum_bayar', 'lunas', 'klaim_bpjs', 'batal')", '', false)
+            ->orderBy("FIELD(inv.status, 'belum_bayar', 'cicilan', 'lunas', 'klaim_bpjs', 'batal')", '', false)
             ->orderBy('inv.id', 'DESC')
             ->get()
             ->getResultArray();
@@ -57,12 +69,15 @@ class CashierController extends BaseController
             ->get()
             ->getResultArray();
 
+        $shiftMasters = ShiftMasterService::listForBranch($branchId, true);
+
         return view('kasir/index', $this->sharedViewData([
             'pageTitle'      => 'Kasir & Pembayaran Klinik',
             'pageSubtitle'   => 'Rekapitulasi tagihan konsultasi, tindakan, lab, dan farmasi (Umum & BPJS)',
             'invoices'       => $invoices,
             'statusFilter'   => $status,
             'activeShift'    => $activeShift,
+            'shiftMasters'   => $shiftMasters,
             'shiftCashTotal' => $shiftCashTotal,
             'shiftAllTotal'  => $shiftAllTotal,
             'recentShifts'   => $recentShifts,
@@ -106,12 +121,15 @@ class CashierController extends BaseController
             ->getResultArray();
         $totalInstallmentsPaid = array_sum(array_map(static fn ($r) => (float) $r['amount'], $installments));
 
+        $activeShift = $this->getActiveShift();
+
         if ($isModal) {
             return view('kasir/_detail_content', [
                 'invoice'               => $invoice,
                 'items'                 => $items,
                 'installments'          => $installments,
                 'totalInstallmentsPaid' => $totalInstallmentsPaid,
+                'activeShift'           => $activeShift,
                 'isModal'               => true,
             ]);
         }
@@ -123,6 +141,7 @@ class CashierController extends BaseController
             'items'                 => $items,
             'installments'          => $installments,
             'totalInstallmentsPaid' => $totalInstallmentsPaid,
+            'activeShift'           => $activeShift,
         ]));
     }
 
@@ -175,6 +194,15 @@ class CashierController extends BaseController
                 return $this->response->setStatusCode(422)->setJSON(['ok' => false, 'message' => 'Tagihan ini sudah dibayar / diklaim.']);
             }
             return redirect()->back()->with('error', 'Tagihan ini sudah dibayar / diklaim.');
+        }
+
+        $activeShift = $this->getActiveShift();
+        if (! $activeShift) {
+            $errMsg = 'Shift kasir belum dibuka. Silakan klik "Buka Shift Kasir" terlebih dahulu sebelum memproses pembayaran.';
+            if ($isAjax) {
+                return $this->response->setStatusCode(422)->setJSON(['ok' => false, 'message' => $errMsg]);
+            }
+            return redirect()->back()->with('error', $errMsg);
         }
 
         $discount       = max(0.0, (float) $this->request->getPost('discount_amount'));
@@ -395,6 +423,16 @@ class CashierController extends BaseController
                 KEY `idx_invoice_id` (`invoice_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
         }
+
+        $col = $this->db->query("SHOW COLUMNS FROM `invoices` LIKE 'status'")->getRowArray();
+        if ($col && stripos((string) ($col['Type'] ?? ''), 'cicilan') === false) {
+            $this->db->query("ALTER TABLE `invoices` MODIFY COLUMN `status` ENUM('belum_bayar','cicilan','lunas','klaim_bpjs','batal') NOT NULL DEFAULT 'belum_bayar'");
+        }
+        $vCol = $this->db->query("SHOW COLUMNS FROM `visits` LIKE 'payment_status'")->getRowArray();
+        if ($vCol && stripos((string) ($vCol['Type'] ?? ''), 'cicilan') === false) {
+            $this->db->query("ALTER TABLE `visits` MODIFY COLUMN `payment_status` ENUM('belum_bayar','cicilan','lunas','klaim_bpjs','batal') NOT NULL DEFAULT 'belum_bayar'");
+        }
+        $this->db->query("UPDATE `invoices` SET `status` = 'cicilan' WHERE `status` = 'belum_bayar' AND `paid_amount` > 0");
     }
 
     public function addInstallment(int $invoiceId)
@@ -408,6 +446,9 @@ class CashierController extends BaseController
         }
         if (in_array($invoice['status'], ['lunas', 'klaim_bpjs'], true)) {
             return $this->jsonError('Tagihan ini sudah lunas.');
+        }
+        if (! $this->getActiveShift()) {
+            return $this->jsonError('Shift kasir belum dibuka. Silakan buka shift kasir terlebih dahulu sebelum menerima DP / cicilan.', 422);
         }
 
         $amount = max(0.0, (float) $this->request->getPost('amount'));
@@ -453,6 +494,12 @@ class CashierController extends BaseController
 
             $this->db->table('visits')->where('id', $invoice['visit_id'])->update([
                 'payment_status' => 'lunas',
+                'updated_at'     => $now,
+            ]);
+        } else {
+            $updateInv['status'] = 'cicilan';
+            $this->db->table('visits')->where('id', $invoice['visit_id'])->update([
+                'payment_status' => 'cicilan',
                 'updated_at'     => $now,
             ]);
         }
@@ -517,22 +564,34 @@ class CashierController extends BaseController
     public function openShift()
     {
         $branchId = $this->branchId();
+        ShiftMasterService::ensureTable($branchId);
+
         $existing = $this->db->table('cashier_shifts')->where('branch_id', $branchId)->where('status', 'open')->get()->getRowArray();
         if ($existing) {
             return redirect()->back()->with('error', 'Masih ada shift kasir yang berstatus BUKA (' . $existing['cashier_name'] . '). Tutup terlebih dahulu.');
         }
 
+        $shiftMasterId = (int) $this->request->getPost('shift_master_id');
+        $shiftMaster   = $shiftMasterId > 0
+            ? $this->db->table('shift_masters')->where('id', $shiftMasterId)->where('branch_id', $branchId)->get()->getRowArray()
+            : null;
+        $shiftName = $shiftMaster
+            ? ($shiftMaster['name'] . ' (' . substr($shiftMaster['start_time'], 0, 5) . ' - ' . substr($shiftMaster['end_time'], 0, 5) . ')')
+            : null;
+
         $openingCash = max(0.0, (float) $this->request->getPost('opening_cash'));
-        $now = date('Y-m-d H:i:s');
-        $data = [
+        $notes       = trim((string) $this->request->getPost('notes')) ?: $shiftName;
+        $now         = date('Y-m-d H:i:s');
+        $data        = [
             'branch_id'     => $branchId,
             'cashier_id'    => (int) $this->session->get('user_id'),
             'cashier_name'  => (string) $this->session->get('full_name'),
+            'shift_name'    => $shiftName,
             'opened_at'     => $now,
             'opening_cash'  => $openingCash,
             'expected_cash' => $openingCash,
             'status'        => 'open',
-            'notes'         => trim((string) $this->request->getPost('notes')) ?: null,
+            'notes'         => $notes,
             'created_at'    => $now,
             'updated_at'    => $now,
         ];
@@ -624,5 +683,191 @@ class CashierController extends BaseController
             'methodBreakdown' => $methodBreakdown,
             'cashTotal'       => $cashTotal,
         ]);
+    }
+
+    private function buildShiftReportData(int $branchId, string $dateFrom, string $dateTo, string $shiftFilter, int $cashierId): array
+    {
+        ShiftMasterService::ensureTable($branchId);
+        $this->ensureInstallmentsTable();
+
+        $q = $this->db->table('cashier_shifts')
+            ->where('branch_id', $branchId)
+            ->where('DATE(opened_at) >=', $dateFrom)
+            ->where('DATE(opened_at) <=', $dateTo);
+
+        if ($shiftFilter !== '') {
+            $q->like('shift_name', $shiftFilter, 'after');
+        }
+        if ($cashierId > 0) {
+            $q->where('cashier_id', $cashierId);
+        }
+
+        $shifts = $q->orderBy('opened_at', 'DESC')->orderBy('id', 'DESC')->get()->getResultArray();
+        $now    = date('Y-m-d H:i:s');
+
+        $rows    = [];
+        $summary = ['total_shifts' => count($shifts), 'total_received' => 0.0, 'total_tunai' => 0.0, 'total_non_tunai' => 0.0];
+
+        foreach ($shifts as $sh) {
+            $endWindow = $sh['closed_at'] ?: $now;
+            $invs = $this->db->table('invoices inv')
+                ->select('inv.id, inv.invoice_no, inv.payment_method, inv.patient_payable_total, inv.paid_at, p.full_name as patient_name, p.no_rm')
+                ->join('visits v', 'v.id = inv.visit_id', 'left')
+                ->join('patients p', 'p.id = v.patient_id', 'left')
+                ->where('inv.branch_id', $branchId)
+                ->where('inv.status', 'lunas')
+                ->groupStart()
+                    ->where('inv.shift_id', (int) $sh['id'])
+                    ->orGroupStart()
+                        ->where('inv.shift_id IS NULL', null, false)
+                        ->where('inv.paid_at >=', $sh['opened_at'])
+                        ->where('inv.paid_at <=', $endWindow)
+                    ->groupEnd()
+                ->groupEnd()
+                ->orderBy('inv.paid_at', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            $byMethod = ['tunai' => 0.0, 'qris' => 0.0, 'debit' => 0.0, 'transfer' => 0.0];
+            $trxList  = [];
+            foreach ($invs as $inv) {
+                $m   = strtolower((string) ($inv['payment_method'] ?: 'tunai'));
+                $amt = (float) $inv['patient_payable_total'];
+                if (isset($byMethod[$m])) {
+                    $byMethod[$m] += $amt;
+                }
+                $trxList[] = [
+                    'invoice_no'   => $inv['invoice_no'],
+                    'patient_name' => $inv['patient_name'] ?: '-',
+                    'no_rm'        => $inv['no_rm'] ?: '-',
+                    'method'       => strtoupper($m),
+                    'amount'       => $amt,
+                    'paid_at'      => $inv['paid_at'],
+                ];
+            }
+
+            $totalIn  = array_sum($byMethod);
+            $nonTunai = $byMethod['qris'] + $byMethod['debit'] + $byMethod['transfer'];
+            $expected = $sh['status'] === 'open'
+                ? ((float) $sh['opening_cash'] + $byMethod['tunai'])
+                : (float) $sh['expected_cash'];
+
+            $summary['total_received']  += $totalIn;
+            $summary['total_tunai']     += $byMethod['tunai'];
+            $summary['total_non_tunai'] += $nonTunai;
+
+            $rows[] = [
+                'shift'         => $sh,
+                'by_method'     => $byMethod,
+                'total_in'      => $totalIn,
+                'non_tunai'     => $nonTunai,
+                'expected_cash' => $expected,
+                'trx_count'     => count($trxList),
+                'transactions'  => $trxList,
+            ];
+        }
+
+        return ['rows' => $rows, 'summary' => $summary];
+    }
+
+    public function shiftReport()
+    {
+        $branchId    = $this->branchId();
+        $dateFrom    = (string) ($this->request->getGet('from') ?: date('Y-m-01'));
+        $dateTo      = (string) ($this->request->getGet('to') ?: date('Y-m-d'));
+        $shiftFilter = trim((string) $this->request->getGet('shift'));
+        $cashierId   = (int) $this->request->getGet('cashier_id');
+
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateFrom)) {
+            $dateFrom = date('Y-m-01');
+        }
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateTo)) {
+            $dateTo = date('Y-m-d');
+        }
+
+        $report       = $this->buildShiftReportData($branchId, $dateFrom, $dateTo, $shiftFilter, $cashierId);
+        $shiftMasters = ShiftMasterService::listForBranch($branchId, false);
+        $cashiers     = $this->db->table('cashier_shifts')
+            ->select('cashier_id, cashier_name')
+            ->where('branch_id', $branchId)
+            ->groupBy('cashier_id, cashier_name')
+            ->orderBy('cashier_name', 'ASC')
+            ->get()
+            ->getResultArray();
+
+        return view('kasir/shift_report', $this->sharedViewData([
+            'pageTitle'    => 'Laporan Per Shift Kasir',
+            'pageSubtitle' => 'Rekap penerimaan kas, metode pembayaran, selisih laci & rincian transaksi per shift',
+            'dateFrom'     => $dateFrom,
+            'dateTo'       => $dateTo,
+            'shiftFilter'  => $shiftFilter,
+            'cashierId'    => $cashierId,
+            'shiftMasters' => $shiftMasters,
+            'cashiers'     => $cashiers,
+            'rows'         => $report['rows'],
+            'summary'      => $report['summary'],
+        ]));
+    }
+
+    public function shiftReportExport()
+    {
+        $branchId    = $this->branchId();
+        $dateFrom    = (string) ($this->request->getGet('from') ?: date('Y-m-01'));
+        $dateTo      = (string) ($this->request->getGet('to') ?: date('Y-m-d'));
+        $shiftFilter = trim((string) $this->request->getGet('shift'));
+        $cashierId   = (int) $this->request->getGet('cashier_id');
+
+        $report = $this->buildShiftReportData($branchId, $dateFrom, $dateTo, $shiftFilter, $cashierId);
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet       = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Laporan Shift Kasir');
+
+        $headers = ['ID Shift', 'Nama Shift', 'Kasir', 'Waktu Buka', 'Waktu Tutup', 'Status', 'Modal Awal', 'Tunai', 'QRIS', 'Debit', 'Transfer', 'Total Masuk', 'Ekspektasi Kas', 'Aktual Kas', 'Selisih', 'Jml Trx'];
+        $colIdx  = 1;
+        foreach ($headers as $h) {
+            $sheet->setCellValue([$colIdx++, 1], $h);
+        }
+
+        $rowNum = 2;
+        foreach ($report['rows'] as $r) {
+            $sh = $r['shift'];
+            $bm = $r['by_method'];
+            $vals = [
+                (int) $sh['id'],
+                $sh['shift_name'] ?: '-',
+                $sh['cashier_name'],
+                $sh['opened_at'],
+                $sh['closed_at'] ?: 'Masih Buka',
+                strtoupper((string) $sh['status']),
+                (float) $sh['opening_cash'],
+                (float) $bm['tunai'],
+                (float) $bm['qris'],
+                (float) $bm['debit'],
+                (float) $bm['transfer'],
+                (float) $r['total_in'],
+                (float) $r['expected_cash'],
+                $sh['actual_cash'] !== null ? (float) $sh['actual_cash'] : 0,
+                $sh['diff_cash'] !== null ? (float) $sh['diff_cash'] : 0,
+                (int) $r['trx_count'],
+            ];
+            $c = 1;
+            foreach ($vals as $v) {
+                $sheet->setCellValue([$c++, $rowNum], $v);
+            }
+            $rowNum++;
+        }
+
+        $filename = 'Laporan_Shift_Kasir_' . $dateFrom . '_sd_' . $dateTo . '.xlsx';
+        $writer   = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+
+        ob_start();
+        $writer->save('php://output');
+        $xlsxData = ob_get_clean();
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setBody($xlsxData);
     }
 }

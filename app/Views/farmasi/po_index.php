@@ -149,13 +149,18 @@ foreach ($orders as $poRow) {
             <div class="modal-body">
                 <div class="row g-3 mb-3">
                     <div class="col-md-5">
-                        <label class="form-label small fw-semibold">Nama Supplier / PBF <span class="text-danger">*</span></label>
-                        <input type="text" name="supplier_name" list="poSuppliersList" class="form-control" placeholder="PT Kimia Farma Trading" required>
-                        <datalist id="poSuppliersList">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <label class="form-label small fw-semibold mb-0">Nama Supplier / PBF <span class="text-danger">*</span></label>
+                            <a href="<?= base_url('farmasi/supplier') ?>" target="_blank" class="small text-decoration-none text-teal">+ Master Supplier</a>
+                        </div>
+                        <select name="supplier_name" id="poSupplierSelect" class="form-select" required onchange="var opt=this.options[this.selectedIndex];var ph=document.querySelector('#modalCreatePo input[name=supplier_phone]');if(ph&&opt&&opt.dataset.phone)ph.value=opt.dataset.phone;">
+                            <option value="">-- Pilih Supplier / PBF --</option>
                             <?php foreach ($suppliers ?? [] as $sp): ?>
-                                <option value="<?= esc($sp['name']) ?>"></option>
+                                <option value="<?= esc($sp['name']) ?>" data-phone="<?= esc($sp['phone'] ?? '') ?>">
+                                    <?= esc($sp['name']) ?><?= ! empty($sp['phone']) ? ' (' . esc($sp['phone']) . ')' : '' ?>
+                                </option>
                             <?php endforeach; ?>
-                        </datalist>
+                        </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label small fw-semibold">Telp Supplier</label>

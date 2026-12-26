@@ -231,8 +231,53 @@ class MasterController extends BaseController
     // =========================================================================
     // 3. DOKTER & JADWAL PRAKTIK
     // =========================================================================
+    private function ensureDoctorPhotoColumn(): void
+    {
+        if (! $this->db->fieldExists('photo_path', 'doctors')) {
+            $this->db->query("ALTER TABLE `doctors` ADD COLUMN `photo_path` VARCHAR(255) NULL AFTER `phone`");
+        }
+    }
+
+    private function handleDoctorPhotoUpload(int $branchId, ?string $oldPath = null): ?string
+    {
+        $file = $this->request->getFile('photo');
+        if (! $file || ! $file->isValid() || $file->hasMoved()) {
+            return $oldPath;
+        }
+
+        $ext          = strtolower((string) $file->getExtension());
+        $mime         = (string) $file->getMimeType();
+        $allowedMimes = ['image/png', 'image/jpeg', 'image/webp'];
+
+        if (! in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)
+            || ! in_array($mime, $allowedMimes, true)
+            || $file->getSizeByUnit('mb') > 2
+            || @getimagesize($file->getTempName()) === false
+        ) {
+            return $oldPath;
+        }
+
+        $dir = FCPATH . 'uploads/doctors';
+        if (! is_dir($dir)) {
+            mkdir($dir, 0775, true);
+        }
+
+        $newName = 'doc_' . $branchId . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
+        $file->move($dir, $newName);
+
+        if ($oldPath && str_starts_with($oldPath, 'uploads/doctors/')) {
+            $oldFull = FCPATH . $oldPath;
+            if (is_file($oldFull)) {
+                @unlink($oldFull);
+            }
+        }
+
+        return 'uploads/doctors/' . $newName;
+    }
+
     public function dokter()
     {
+        $this->ensureDoctorPhotoColumn();
         $branchId = $this->branchId();
         $doctors = $this->db->table('doctors d')
             ->select('d.*, pol.name as poly_name, u.username')
@@ -264,9 +309,11 @@ class MasterController extends BaseController
 
     public function dokterStore()
     {
+        $this->ensureDoctorPhotoColumn();
         $branchId = $this->branchId();
         $now = date('Y-m-d H:i:s');
         $feeRaw = $this->request->getPost('consultation_fee');
+        $photoPath = $this->handleDoctorPhotoUpload($branchId, null);
 
         $data = [
             'branch_id'           => $branchId,
@@ -279,6 +326,7 @@ class MasterController extends BaseController
             'str_number'          => trim((string) $this->request->getPost('str_number')) ?: null,
             'ihs_practitioner_id' => trim((string) $this->request->getPost('ihs_practitioner_id')) ?: null,
             'phone'               => trim((string) $this->request->getPost('phone')) ?: null,
+            'photo_path'          => $photoPath,
             'consultation_fee'    => ($feeRaw !== null && $feeRaw !== '') ? (float) $feeRaw : null,
             'is_active'           => 1,
             'created_at'          => $now,
@@ -294,11 +342,23 @@ class MasterController extends BaseController
 
     public function dokterUpdate(int $id)
     {
+        $this->ensureDoctorPhotoColumn();
         $old = $this->db->table('doctors')->where('id', $id)->where('branch_id', $this->branchId())->get()->getRowArray();
         if (! $old) {
             return redirect()->back()->with('error', 'Dokter tidak ditemukan.');
         }
-        $feeRaw = $this->request->getPost('consultation_fee');
+        $feeRaw    = $this->request->getPost('consultation_fee');
+        $photoPath = $this->handleDoctorPhotoUpload($this->branchId(), $old['photo_path'] ?? null);
+
+        if ((int) $this->request->getPost('remove_photo') === 1 && $photoPath === ($old['photo_path'] ?? null)) {
+            if (! empty($old['photo_path']) && str_starts_with($old['photo_path'], 'uploads/doctors/')) {
+                $oldFull = FCPATH . $old['photo_path'];
+                if (is_file($oldFull)) {
+                    @unlink($oldFull);
+                }
+            }
+            $photoPath = null;
+        }
 
         $data = [
             'user_id'             => $this->request->getPost('user_id') ? (int) $this->request->getPost('user_id') : null,
@@ -310,6 +370,7 @@ class MasterController extends BaseController
             'str_number'          => trim((string) $this->request->getPost('str_number')) ?: null,
             'ihs_practitioner_id' => trim((string) $this->request->getPost('ihs_practitioner_id')) ?: null,
             'phone'               => trim((string) $this->request->getPost('phone')) ?: null,
+            'photo_path'          => $photoPath,
             'consultation_fee'    => ($feeRaw !== null && $feeRaw !== '') ? (float) $feeRaw : null,
             'is_active'           => (int) $this->request->getPost('is_active') === 1 ? 1 : 0,
             'updated_at'          => date('Y-m-d H:i:s'),
@@ -1684,5 +1745,65 @@ class MasterController extends BaseController
 
         return redirect()->to('/master/rbac?role=' . urlencode($roleCode))
             ->with('success', 'Hak akses role ' . $roles[$roleCode]['label'] . ' dikembalikan ke pengaturan default.');
+    }
+
+    public function shift()
+    {
+        $branchId = $this->branchId();
+        $shifts   = \App\Libraries\ShiftMasterService::listForBranch($branchId, false);
+
+        return view('master/shift', $this->sharedViewData([
+            'pageTitle'    => 'Master Shift Kasir',
+            'pageSubtitle' => 'Atur daftar shift kerja (Pagi, Sore, Malam), jam operasional, dan modal awal laci kas default',
+            'shifts'       => $shifts,
+        ]));
+    }
+
+    public function shiftStore()
+    {
+        $branchId = $this->branchId();
+        \App\Libraries\ShiftMasterService::ensureTable($branchId);
+        $now  = date('Y-m-d H:i:s');
+        $data = [
+            'branch_id'            => $branchId,
+            'code'                 => strtoupper(trim((string) $this->request->getPost('code'))),
+            'name'                 => trim((string) $this->request->getPost('name')),
+            'start_time'           => trim((string) $this->request->getPost('start_time')) ?: '07:00',
+            'end_time'             => trim((string) $this->request->getPost('end_time')) ?: '14:00',
+            'default_opening_cash' => max(0.0, (float) $this->request->getPost('default_opening_cash')),
+            'is_active'            => 1,
+            'created_at'           => $now,
+            'updated_at'           => $now,
+        ];
+
+        $this->db->table('shift_masters')->insert($data);
+        $this->audit->log('CREATE', 'shift_masters', (int) $this->db->insertID(), 'Menambah master shift: ' . $data['name'], null, $data);
+
+        return redirect()->to('/master/shift')->with('success', 'Master shift "' . $data['name'] . '" berhasil ditambahkan.');
+    }
+
+    public function shiftUpdate(int $id)
+    {
+        $branchId = $this->branchId();
+        \App\Libraries\ShiftMasterService::ensureTable($branchId);
+        $old = $this->db->table('shift_masters')->where('id', $id)->where('branch_id', $branchId)->get()->getRowArray();
+        if (! $old) {
+            return redirect()->back()->with('error', 'Master shift tidak ditemukan.');
+        }
+
+        $data = [
+            'code'                 => strtoupper(trim((string) $this->request->getPost('code'))),
+            'name'                 => trim((string) $this->request->getPost('name')),
+            'start_time'           => trim((string) $this->request->getPost('start_time')) ?: '07:00',
+            'end_time'             => trim((string) $this->request->getPost('end_time')) ?: '14:00',
+            'default_opening_cash' => max(0.0, (float) $this->request->getPost('default_opening_cash')),
+            'is_active'            => (int) $this->request->getPost('is_active') === 1 ? 1 : 0,
+            'updated_at'           => date('Y-m-d H:i:s'),
+        ];
+
+        $this->db->table('shift_masters')->where('id', $id)->update($data);
+        $this->audit->log('UPDATE', 'shift_masters', $id, 'Memperbarui master shift: ' . $data['name'], $old, $data);
+
+        return redirect()->to('/master/shift')->with('success', 'Master shift berhasil diperbarui.');
     }
 }
