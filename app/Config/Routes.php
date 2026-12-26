@@ -195,6 +195,19 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('commission/store', 'FinanceOpsController::storeCommission');
     });
 
+    // Absensi Karyawan & Penggajian (HR & Payroll)
+    $routes->group('hr', ['filter' => 'role:perm.hr_absensi,perm.hr_payroll'], static function ($routes) {
+        $routes->get('/', 'PayrollController::index');
+        $routes->post('clock-in', 'PayrollController::clockIn');
+        $routes->post('clock-out', 'PayrollController::clockOut');
+        $routes->get('slip/(:num)', 'PayrollController::printSlip/$1');
+        $routes->post('profile/save', 'PayrollController::saveProfile', ['filter' => 'role:perm.hr_payroll']);
+        $routes->post('attendance/save', 'PayrollController::saveAttendance', ['filter' => 'role:perm.hr_payroll']);
+        $routes->post('payroll/generate', 'PayrollController::generatePayroll', ['filter' => 'role:perm.hr_payroll']);
+        $routes->post('payroll/update/(:num)', 'PayrollController::updatePayroll/$1', ['filter' => 'role:perm.hr_payroll']);
+        $routes->post('payroll/pay/(:num)', 'PayrollController::payPayroll/$1', ['filter' => 'role:perm.hr_payroll']);
+    });
+
     // Master Data Pasien
     $routes->get('master/pasien', 'MasterController::pasien', ['filter' => 'role:perm.master_pasien']);
     $routes->get('master/pasien/card/(:num)', 'MasterController::pasienCard/$1', ['filter' => 'role:perm.master_pasien']);
@@ -250,6 +263,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('rbac/reset', 'MasterController::rbacReset', ['filter' => 'role:perm.sistem_rbac']);
 
         $routes->get('icd', 'MasterController::icd', ['filter' => 'role:perm.master_klinik']);
+        $routes->post('icd/sync-permenkes', 'MasterController::icdSyncPermenkes', ['filter' => 'role:perm.master_klinik']);
         $routes->get('icd10/template', 'MasterController::icdTemplate', ['filter' => 'role:perm.master_klinik']);
         $routes->post('icd10/import', 'MasterController::icdImport', ['filter' => 'role:perm.master_klinik']);
         $routes->post('icd10/store', 'MasterController::icd10Store', ['filter' => 'role:perm.master_klinik']);

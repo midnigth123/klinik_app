@@ -1118,10 +1118,29 @@ class MasterController extends BaseController
             'updated_at'          => date('Y-m-d H:i:s'),
         ];
 
-        // Ensure logo_path column exists in clinic_settings
+        // Ensure logo_path and GPS attendance columns exist in clinic_settings
         if (! $this->db->fieldExists('logo_path', 'clinic_settings')) {
             $this->db->query("ALTER TABLE `clinic_settings` ADD COLUMN `logo_path` VARCHAR(255) NULL AFTER `clinic_npwp`");
         }
+        if (! $this->db->fieldExists('gps_enabled', 'clinic_settings')) {
+            $this->db->query("ALTER TABLE `clinic_settings` ADD COLUMN `gps_enabled` TINYINT(1) NOT NULL DEFAULT 0 AFTER `satusehat_enabled`");
+        }
+        if (! $this->db->fieldExists('gps_lat', 'clinic_settings')) {
+            $this->db->query("ALTER TABLE `clinic_settings` ADD COLUMN `gps_lat` DECIMAL(10,7) NULL AFTER `gps_enabled`");
+        }
+        if (! $this->db->fieldExists('gps_lng', 'clinic_settings')) {
+            $this->db->query("ALTER TABLE `clinic_settings` ADD COLUMN `gps_lng` DECIMAL(10,7) NULL AFTER `gps_lat`");
+        }
+        if (! $this->db->fieldExists('gps_radius_m', 'clinic_settings')) {
+            $this->db->query("ALTER TABLE `clinic_settings` ADD COLUMN `gps_radius_m` INT UNSIGNED NOT NULL DEFAULT 100 AFTER `gps_lng`");
+        }
+
+        $gpsLatRaw = trim((string) $this->request->getPost('gps_lat'));
+        $gpsLngRaw = trim((string) $this->request->getPost('gps_lng'));
+        $data['gps_enabled']  = (int) $this->request->getPost('gps_enabled') === 1 ? 1 : 0;
+        $data['gps_lat']      = ($gpsLatRaw !== '' && is_numeric($gpsLatRaw)) ? (float) $gpsLatRaw : null;
+        $data['gps_lng']      = ($gpsLngRaw !== '' && is_numeric($gpsLngRaw)) ? (float) $gpsLngRaw : null;
+        $data['gps_radius_m'] = max(10, min(5000, (int) ($this->request->getPost('gps_radius_m') ?: 100)));
 
         $logoFile = $this->request->getFile('clinic_logo');
         if ($logoFile && $logoFile->isValid() && ! $logoFile->hasMoved()) {
@@ -1334,6 +1353,17 @@ class MasterController extends BaseController
         $this->audit->log('UPDATE', 'icd9cm_codes', $id, 'Mengubah ICD-9-CM: ' . $data['code'], $old, $data);
 
         return redirect()->to('/master/icd')->with('success', 'Kode ICD-9-CM diperbarui.');
+    }
+
+    public function icdSyncPermenkes()
+    {
+        $res = \App\Database\Seeds\PermenkesIcdSeeder::syncToDatabase($this->db);
+        $this->audit->log('SYNC', 'icd_codes', 0, 'Sinkron katalog ICD-10 (+' . $res['icd10'] . ') & ICD-9-CM (+' . $res['icd9'] . ') standar Permenkes/KMK FKTP');
+
+        return redirect()->to('/master/icd')->with(
+            'success',
+            'Sinkronisasi standar Permenkes/KMK selesai: +' . $res['icd10'] . ' kode ICD-10 dan +' . $res['icd9'] . ' kode ICD-9-CM ditambahkan.'
+        );
     }
 
     public function icdTemplate()

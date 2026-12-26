@@ -1,6 +1,18 @@
 <?= $this->extend('layouts/main') ?>
 
 <?= $this->section('content') ?>
+<div class="alert alert-light border d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 mb-3">
+    <div class="small text-muted">
+        <i class="bi bi-shield-check text-teal me-1"></i>
+        Katalog <strong>ICD-10 &amp; ICD-9-CM</strong> mengacu standar <strong>Permenkes / KMK HK.01.07/MENKES/1186/2022 &amp; 1423/2022</strong> (Umum, Gigi, Kebidanan, IGD).
+    </div>
+    <form action="<?= base_url('master/icd/sync-permenkes') ?>" method="post" class="m-0">
+        <?= csrf_field() ?>
+        <button type="submit" class="btn btn-outline-teal btn-sm">
+            <i class="bi bi-cloud-download me-1"></i>Sinkron Standar Kemenkes
+        </button>
+    </form>
+</div>
 <div class="row g-3">
     <!-- ICD-10 -->
     <div class="col-lg-6">

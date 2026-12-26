@@ -87,12 +87,41 @@
                                         Aktifkan Panggilan Suara Antrian (Web Speech API)
                                     </label>
                                 </div>
-                                <div class="form-check form-switch">
+                                <div class="form-check form-switch mb-3">
                                     <input class="form-check-input" type="checkbox" name="satusehat_enabled" value="1" id="toggleSatusehat"
                                         <?= (int) ($setting['satusehat_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
                                     <label class="form-check-label fw-semibold" for="toggleSatusehat">
                                         Pemetaan Kolom FHIR / SATUSEHAT Aktif
                                     </label>
+                                </div>
+
+                                <div class="pt-3 border-top">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                        <div class="form-check form-switch m-0">
+                                            <input class="form-check-input" type="checkbox" name="gps_enabled" value="1" id="toggleGpsAbsensi"
+                                                <?= (int) ($setting['gps_enabled'] ?? 0) === 1 ? 'checked' : '' ?>>
+                                            <label class="form-check-label fw-bold text-teal" for="toggleGpsAbsensi">
+                                                <i class="bi bi-geo-alt-fill me-1"></i>Wajib Validasi GPS Saat Absensi Karyawan
+                                            </label>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-teal btn-sm" id="btnCaptureClinicGps">
+                                            <i class="bi bi-crosshair me-1"></i>Ambil Lokasi Sekarang (1-Klik)
+                                        </button>
+                                    </div>
+                                    <div class="row g-2">
+                                        <div class="col-md-4">
+                                            <label class="form-label small mb-1">Latitude Klinik</label>
+                                            <input type="text" name="gps_lat" id="inpGpsLat" class="form-control form-control-sm tabular-nums" value="<?= esc($setting['gps_lat'] ?? '') ?>" placeholder="-6.1944000">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small mb-1">Longitude Klinik</label>
+                                            <input type="text" name="gps_lng" id="inpGpsLng" class="form-control form-control-sm tabular-nums" value="<?= esc($setting['gps_lng'] ?? '') ?>" placeholder="106.8229000">
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label class="form-label small mb-1">Radius Maksimal (Meter)</label>
+                                            <input type="number" name="gps_radius_m" class="form-control form-control-sm tabular-nums" value="<?= (int) ($setting['gps_radius_m'] ?? 100) ?>" min="10" max="5000">
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -272,6 +301,29 @@ $(document).on('click', '.js-edit-branch', function () {
     $('#eb_address').val(b.address || '');
     $('#eb_active').val(b.is_active);
     new bootstrap.Modal(document.getElementById('modalEditBranch')).show();
+});
+
+$('#btnCaptureClinicGps').on('click', function () {
+    if (!navigator.geolocation) {
+        KlinikUI.toastError('Browser tidak mendukung fitur GPS.');
+        return;
+    }
+    const $btn = $(this);
+    $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Mengambil GPS...');
+    navigator.geolocation.getCurrentPosition(
+        function (pos) {
+            $('#inpGpsLat').val(pos.coords.latitude.toFixed(7));
+            $('#inpGpsLng').val(pos.coords.longitude.toFixed(7));
+            $('#toggleGpsAbsensi').prop('checked', true);
+            $btn.prop('disabled', false).html('<i class="bi bi-check2-circle me-1"></i>Lokasi Terambil!');
+            KlinikUI.toastSuccess('Koordinat GPS klinik berhasil diambil. Klik Simpan Pengaturan.');
+        },
+        function (err) {
+            $btn.prop('disabled', false).html('<i class="bi bi-crosshair me-1"></i>Ambil Lokasi Sekarang (1-Klik)');
+            KlinikUI.toastError('Gagal mengambil lokasi GPS: ' + err.message);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+    );
 });
 </script>
 <?= $this->endSection() ?>

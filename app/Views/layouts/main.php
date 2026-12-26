@@ -236,6 +236,12 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
         </a>
         <?php endif; ?>
 
+        <?php if (can_any_menu(['hr_absensi', 'hr_payroll'])): ?>
+        <a href="<?= base_url('hr') ?>" class="kl-nav-link <?= $isActive('hr') ?>">
+            <i class="bi bi-fingerprint kl-ic-teal"></i><span class="kl-nav-text">Absensi &amp; Penggajian</span>
+        </a>
+        <?php endif; ?>
+
         <?php if (can_menu('inventaris_medis')): ?>
         <a href="<?= base_url('inventaris-medis') ?>" class="kl-nav-link <?= $isActive('inventaris-medis') ?>">
             <i class="bi bi-tools kl-ic-violet"></i><span class="kl-nav-text">BMHP &amp; Alat Medis</span>

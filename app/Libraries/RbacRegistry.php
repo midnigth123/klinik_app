@@ -258,6 +258,27 @@ class RbacRegistry
                 ],
             ],
             [
+                'key'   => 'hr_sdm',
+                'title' => 'HR, Absensi & Penggajian Karyawan',
+                'icon'  => 'bi-fingerprint',
+                'items' => [
+                    [
+                        'key'     => 'hr_absensi',
+                        'label'   => 'Absensi Harian & Slip Gaji Saya',
+                        'desc'    => 'Clock-in / clock-out harian (GPS), riwayat absensi pribadi & cetak slip gaji sendiri.',
+                        'icon'    => 'bi-fingerprint',
+                        'default' => ['admin', 'pendaftaran_kasir', 'perawat', 'dokter', 'apoteker'],
+                    ],
+                    [
+                        'key'     => 'hr_payroll',
+                        'label'   => 'Kelola HR, Rekap Absensi & Penggajian',
+                        'desc'    => 'Input/koreksi absensi semua staf, atur komponen gaji, generate payroll & bayar gaji.',
+                        'icon'    => 'bi-person-check',
+                        'default' => ['admin'],
+                    ],
+                ],
+            ],
+            [
                 'key'   => 'master_sistem',
                 'title' => 'Master Data & Sistem RBAC',
                 'icon'  => 'bi-gear',
