@@ -939,7 +939,11 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                         <input type="text" name="title" class="form-control form-control-sm" placeholder="Misal: Foto Gigi 16 Sebelum Tambal" required>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-semibold">Pilih File (JPG, PNG, WEBP, PDF &bull; Maks 8 MB) <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold">Pilih File / Paste <kbd>Ctrl+V</kbd> (JPG, PNG, WEBP, PDF &bull; Maks 8 MB) <span class="text-danger">*</span></label>
+                        <div class="js-media-dropzone border border-2 border-dashed rounded-3 p-2 text-center bg-light mb-2" style="border-color:#94a3b8 !important;cursor:pointer;transition:all .15s;">
+                            <div class="small text-muted"><i class="bi bi-clipboard-plus text-teal me-1"></i>Seret file ke sini atau tekan <strong>Ctrl+V</strong> untuk tempel foto ronsen</div>
+                            <div class="js-media-preview d-none mt-2"></div>
+                        </div>
                         <input type="file" name="media_file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
                     </div>
                     <div class="mb-3">
@@ -1263,7 +1267,11 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                         <input type="text" name="title" class="form-control form-control-sm" placeholder="Misal: Foto Gigi 16 Sebelum Tambal" required>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-semibold">Pilih File (JPG, PNG, WEBP, PDF &bull; Maks 8 MB) <span class="text-danger">*</span></label>
+                        <label class="form-label small fw-semibold">Pilih File / Paste <kbd>Ctrl+V</kbd> (JPG, PNG, WEBP, PDF &bull; Maks 8 MB) <span class="text-danger">*</span></label>
+                        <div class="js-media-dropzone border border-2 border-dashed rounded-3 p-2 text-center bg-light mb-2" style="border-color:#94a3b8 !important;cursor:pointer;transition:all .15s;">
+                            <div class="small text-muted"><i class="bi bi-clipboard-plus text-teal me-1"></i>Seret file ke sini atau tekan <strong>Ctrl+V</strong> untuk tempel foto ronsen</div>
+                            <div class="js-media-preview d-none mt-2"></div>
+                        </div>
                         <input type="file" name="media_file" class="form-control form-control-sm" accept=".jpg,.jpeg,.png,.webp,.pdf" required>
                     </div>
                     <div class="mb-3">
@@ -2359,7 +2367,74 @@ $('#btnFinishVisit').on('click', function () {
         bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAttachment')).show();
     };
 
-    $('#formRmeMedia').on('submit', function (e) {
+    function applyMediaFileToForm($form, file) {
+        if (!file || !$form.length) return;
+        const input = $form.find('input[name="media_file"]')[0];
+        if (!input) return;
+        const dt = new DataTransfer();
+        dt.items.add(file);
+        input.files = dt.files;
+
+        const $title = $form.find('input[name="title"]');
+        if ($title.length && !$title.val().trim()) {
+            $title.val(file.name.replace(/\.[^/.]+$/, ''));
+        }
+        const $prev = $form.find('.js-media-preview');
+        if ($prev.length) {
+            if (file.type && file.type.startsWith('image/')) {
+                const url = URL.createObjectURL(file);
+                $prev.html(`<img src="${url}" alt="Preview" class="img-thumbnail" style="max-height:110px;"><div class="small text-teal fw-semibold mt-1">${file.name}</div>`).removeClass('d-none');
+            } else {
+                $prev.html(`<span class="badge badge-teal"><i class="bi bi-file-earmark me-1"></i>${file.name}</span>`).removeClass('d-none');
+            }
+        }
+    }
+
+    $(document).on('click', '.js-media-dropzone', function () {
+        $(this).closest('form').find('input[name="media_file"]').trigger('click');
+    });
+
+    $(document).on('change', '#formRmeMedia input[name="media_file"]', function () {
+        if (this.files && this.files[0]) {
+            applyMediaFileToForm($(this).closest('form'), this.files[0]);
+        }
+    });
+
+    $(document).on('dragover', '.js-media-dropzone', function (e) {
+        e.preventDefault();
+        $(this).addClass('bg-teal-soft');
+    }).on('dragleave drop', '.js-media-dropzone', function (e) {
+        e.preventDefault();
+        $(this).removeClass('bg-teal-soft');
+        if (e.type === 'drop') {
+            const files = e.originalEvent.dataTransfer?.files;
+            if (files && files[0]) {
+                applyMediaFileToForm($(this).closest('form'), files[0]);
+            }
+        }
+    });
+
+    $(document).on('paste', function (e) {
+        const $form = $('#formRmeMedia:visible').first();
+        if (!$form.length || $form.find('input[name="media_file"]').prop('disabled')) return;
+        const items = e.originalEvent?.clipboardData?.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            if (item.kind === 'file') {
+                const blob = item.getAsFile();
+                if (!blob) continue;
+                const ext = (blob.type && blob.type.split('/')[1]) ? blob.type.split('/')[1].replace('jpeg', 'jpg') : 'png';
+                const stamp = new Date().toISOString().replace(/[-:T.]/g, '').slice(0, 14);
+                const namedFile = new File([blob], `ronsen_paste_${stamp}.${ext}`, { type: blob.type || 'image/png' });
+                applyMediaFileToForm($form, namedFile);
+                KlinikUI.toastSuccess('Foto dari clipboard ditempel! Klik "Unggah ke Galeri Pasien" untuk menyimpan.');
+                break;
+            }
+        }
+    });
+
+    $(document).on('submit', '#formRmeMedia', function (e) {
         e.preventDefault();
         const $btn = $('#btnUploadMedia');
         const formData = new FormData(this);

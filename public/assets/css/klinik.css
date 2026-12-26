@@ -356,12 +356,13 @@ body.sidebar-mobile-open .kl-sidebar-backdrop {
     position: sticky;
     top: 0;
     z-index: 1020;
-    height: var(--kl-topbar-h);
+    min-height: var(--kl-topbar-h);
+    height: auto;
     background: rgba(255, 255, 255, 0.88);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
     border-bottom: 1px solid var(--kl-border);
-    padding: 0 24px;
+    padding: 10px 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -462,8 +463,12 @@ body.sidebar-collapsed .kl-nav-link {
     padding: 10px;
 }
 
-/* Mobile sidebar */
+/* Mobile & Tablet Responsive Compatibility */
 @media (max-width: 991.98px) {
+    html, body {
+        overflow-x: hidden;
+        max-width: 100%;
+    }
     .kl-sidebar {
         transform: translateX(-100%);
     }
@@ -473,12 +478,74 @@ body.sidebar-collapsed .kl-nav-link {
     }
     .kl-main {
         margin-left: 0 !important;
+        width: 100%;
+        min-width: 0;
     }
     .kl-topbar {
-        padding: 0 16px;
+        padding: 8px 14px;
+        height: auto;
+        min-height: 60px;
+        gap: 8px;
     }
     .kl-content {
+        padding: 14px;
+    }
+    .kl-card-header {
+        flex-wrap: wrap;
+        padding: 14px 16px;
+        gap: 10px;
+    }
+    .kl-card-body {
         padding: 16px;
+    }
+    .table-responsive {
+        -webkit-overflow-scrolling: touch;
+    }
+    /* Cegah auto-zoom iOS Safari saat tap input & besarkan area sentuh */
+    .form-control, .form-select, .select2-container--bootstrap-5 .select2-selection {
+        font-size: 16px;
+        min-height: 40px;
+    }
+    .form-control-sm, .form-select-sm {
+        font-size: 15px;
+        min-height: 36px;
+    }
+    .btn {
+        min-height: 36px;
+    }
+    .btn-sm {
+        min-height: 32px;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .kl-topbar > .d-flex:last-child {
+        gap: 6px !important;
+    }
+    .kl-hero-banner {
+        padding: 16px !important;
+    }
+    .dataTables_wrapper .dataTables_length,
+    .dataTables_wrapper .dataTables_filter {
+        text-align: left !important;
+        margin-bottom: 8px;
+    }
+    .dataTables_wrapper .dataTables_filter input {
+        width: 100% !important;
+        margin-left: 0 !important;
+        margin-top: 4px;
+    }
+}
+
+@media (max-width: 575.98px) {
+    .kl-content {
+        padding: 10px 10px 24px;
+    }
+    .modal-dialog {
+        margin: 0.5rem;
+    }
+    .kl-card-body {
+        padding: 12px;
     }
 }
 

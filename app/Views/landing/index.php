@@ -3,7 +3,12 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f766e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="<?= base_url('manifest.json') ?>">
+    <link rel="apple-touch-icon" href="<?= base_url('assets/img/pwa-icon-192.png') ?>">
     <title>SIMKLINIK &amp; RME Pro — Sistem Informasi Klinik Umum, Pratama &amp; Dental Multi-Tenant</title>
     <meta name="description"
         content="Platform RME & Manajemen Klinik All-in-One: Booking Online MJKN, Display TV, Odontogram Dental FDI, Farmasi FEFO, Kasir Shift, Absensi GPS & Payroll.">

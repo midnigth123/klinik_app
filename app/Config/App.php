@@ -205,6 +205,10 @@ class App extends BaseConfig
         parent::__construct();
         $isHttps = (! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        if (! empty($_SERVER['HTTP_HOST']) && preg_match('/^[a-zA-Z0-9.\-:]+$/', (string) $_SERVER['HTTP_HOST'])) {
+            $scheme = $isHttps ? 'https' : 'http';
+            $this->baseURL = $scheme . '://' . $_SERVER['HTTP_HOST'] . '/';
+        }
         if (ENVIRONMENT === 'production' && ((bool) env('app.forceHTTPS', false) || $isHttps)) {
             $this->forceGlobalSecureRequests = true;
         }

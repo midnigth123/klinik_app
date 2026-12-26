@@ -33,7 +33,14 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 <html lang="id" data-bs-theme="light">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#0f766e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="SIMKlinik Pro">
+    <link rel="manifest" href="<?= base_url('manifest.json') ?>">
+    <link rel="apple-touch-icon" href="<?= base_url('assets/img/pwa-icon-192.png') ?>">
     <meta name="csrf-token" content="<?= csrf_hash() ?>">
     <meta name="csrf-name" content="<?= csrf_token() ?>">
     <title><?= esc($pageTitle ?? 'RME Klinik') ?> — <?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></title>
@@ -56,7 +63,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
     <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet">
 
     <!-- Custom Clinical Light Theme -->
-    <link href="<?= base_url('assets/css/klinik.css?v=15') ?>" rel="stylesheet">
+    <link href="<?= base_url('assets/css/klinik.css?v=16') ?>" rel="stylesheet">
     <?= $this->renderSection('styles') ?>
 </head>
 <body>
@@ -344,7 +351,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 <div class="kl-main">
     <!-- Topbar Ringkas -->
     <header class="kl-topbar no-print">
-        <div class="d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center gap-3" style="min-width:0;">
             <button type="button" id="btnSidebarToggle" class="kl-topbar-toggle" title="Toggle Menu">
                 <i class="bi bi-layout-sidebar-inset fs-6"></i>
             </button>
@@ -356,13 +363,16 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
             </div>
         </div>
 
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex align-items-center gap-2 flex-wrap justify-content-end">
+            <button type="button" id="btnPwaInstall" class="btn btn-outline-teal btn-sm d-none" title="Install Aplikasi (PWA)">
+                <i class="bi bi-download me-1"></i><span class="d-none d-sm-inline">Install App</span>
+            </button>
             <?php if ((string) session()->get('tenant_db') !== '' && strtolower((string) session()->get('username')) === 'dev'): ?>
                 <a href="<?= base_url('tenants/exit') ?>" class="btn btn-outline-danger btn-sm px-2" title="Kembali ke Database Pusat">
                     <i class="bi bi-box-arrow-left me-1"></i><span class="d-none d-xl-inline">Tenant: <?= esc(session()->get('tenant_code')) ?> (Pusat)</span>
                 </a>
             <?php endif; ?>
-            <button type="button" id="btnQuickJump" class="kl-quick-jump-btn d-none d-lg-inline-flex" data-bs-toggle="modal" data-bs-target="#modalQuickJump" title="Cari Menu Cepat (Ctrl+K)">
+            <button type="button" id="btnQuickJump" class="kl-quick-jump-btn d-none d-xl-inline-flex" data-bs-toggle="modal" data-bs-target="#modalQuickJump" title="Cari Menu Cepat (Ctrl+K)">
                 <i class="bi bi-search text-teal"></i>
                 <span>Cari Menu...</span>
                 <kbd class="kl-kbd">Ctrl K</kbd>
@@ -550,6 +560,32 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
     <?php if (session()->getFlashdata('error')): ?>
         KlinikUI.toastError(<?= json_encode(session()->getFlashdata('error')) ?>);
     <?php endif; ?>
+
+    if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('<?= base_url('sw.js') ?>').catch(function () {});
+        });
+    }
+
+    let _deferredPwaPrompt = null;
+    const _btnInstall = document.getElementById('btnPwaInstall');
+    window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        _deferredPwaPrompt = e;
+        if (_btnInstall) _btnInstall.classList.remove('d-none');
+    });
+    if (_btnInstall) {
+        _btnInstall.addEventListener('click', async function () {
+            if (!_deferredPwaPrompt) return;
+            _deferredPwaPrompt.prompt();
+            await _deferredPwaPrompt.userChoice;
+            _deferredPwaPrompt = null;
+            _btnInstall.classList.add('d-none');
+        });
+    }
+    window.addEventListener('appinstalled', function () {
+        if (_btnInstall) _btnInstall.classList.add('d-none');
+    });
 </script>
 
 <?= $this->renderSection('scripts') ?>
