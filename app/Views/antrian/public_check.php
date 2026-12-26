@@ -16,16 +16,30 @@
     <style>
         body {
             font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
-            background: linear-gradient(180deg, #f0fdfa 0%, #f8fafc 40%);
+            background:
+                radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.24) 0%, transparent 42%),
+                radial-gradient(circle at 85% 85%, rgba(14, 165, 233, 0.18) 0%, transparent 44%),
+                linear-gradient(135deg, #05181b 0%, #0b2f35 55%, #0f6b63 100%);
             color: #0f172a;
             min-height: 100vh;
+            position: relative;
         }
-        .mobile-shell { max-width: 540px; margin: 0 auto; padding: 20px 16px 40px; }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 34px 34px;
+            pointer-events: none;
+        }
+        .mobile-shell { position: relative; z-index: 2; max-width: 540px; margin: 0 auto; padding: 24px 16px 44px; }
         .live-card {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
+            border: 1px solid rgba(255, 255, 255, 0.18);
             border-radius: 18px;
-            box-shadow: 0 10px 26px -14px rgba(15, 23, 42, 0.12);
+            box-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.45);
         }
         .tabular-nums { font-variant-numeric: tabular-nums; }
     </style>
@@ -33,11 +47,11 @@
 <body>
 <div class="mobile-shell">
     <div class="text-center mb-4">
-        <span class="d-inline-flex align-items-center justify-content-center rounded-4 text-white mb-2" style="width:52px;height:52px;background:linear-gradient(135deg,#0d9488,#0f766e);">
+        <span class="d-inline-flex align-items-center justify-content-center rounded-4 text-white mb-2 shadow" style="width:54px;height:54px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.24);">
             <i class="bi bi-hospital fs-4"></i>
         </span>
-        <h5 class="fw-bold mb-0"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></h5>
-        <div class="small text-muted">Pantau Antrian Poliklinik Real-Time &bull; <?= format_tgl_indo(date('Y-m-d')) ?></div>
+        <h5 class="fw-bold mb-0 text-white"><?= esc($clinicSetting['clinic_name'] ?? 'Klinik Medika Nusantara') ?></h5>
+        <div class="small" style="color:rgba(255,255,255,0.78);">Pantau Antrian Poliklinik Real-Time &bull; <?= format_tgl_indo(date('Y-m-d')) ?></div>
     </div>
 
     <!-- Form Cari Nomor Antrian / Registrasi -->

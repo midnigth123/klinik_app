@@ -17,24 +17,37 @@
         body {
             font-family: 'Plus Jakarta Sans', -apple-system, sans-serif;
             background:
-                radial-gradient(circle at 10% 10%, rgba(13, 148, 136, 0.09) 0%, transparent 40%),
-                radial-gradient(circle at 90% 90%, rgba(5, 150, 105, 0.07) 0%, transparent 40%),
-                #f1f5f9;
+                radial-gradient(circle at 12% 15%, rgba(16, 185, 129, 0.24) 0%, transparent 42%),
+                radial-gradient(circle at 88% 85%, rgba(14, 165, 233, 0.18) 0%, transparent 44%),
+                linear-gradient(135deg, #05181b 0%, #0b2f35 55%, #0f6b63 100%);
             color: #0f172a;
             min-height: 100vh;
             padding: 28px 16px 48px;
             display: flex;
             align-items: center;
             justify-content: center;
+            position: relative;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 34px 34px;
+            pointer-events: none;
         }
         .booking-wrapper {
+            position: relative;
+            z-index: 2;
             width: 100%;
             max-width: 980px;
             background: #ffffff;
             border-radius: 24px;
             overflow: hidden;
-            border: 1px solid #e2e8f0;
-            box-shadow: 0 28px 60px -18px rgba(15, 23, 42, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow: 0 32px 70px -18px rgba(0, 0, 0, 0.55);
             display: grid;
             grid-template-columns: 0.92fr 1.28fr;
         }

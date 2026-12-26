@@ -402,6 +402,91 @@
 <script>
 const voiceEnabled = <?= $voiceEnabled ? 'true' : 'false' ?>;
 
+function createHallReverb(ctx) {
+    if (ctx._hallReverb) return ctx._hallReverb;
+    const rate = ctx.sampleRate;
+    const len = Math.floor(rate * 1.15);
+    const impulse = ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+        const data = impulse.getChannelData(ch);
+        for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8);
+        }
+    }
+    const conv = ctx.createConvolver();
+    conv.buffer = impulse;
+    ctx._hallReverb = conv;
+    return conv;
+}
+
+function playQueueChime(onDone) {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) { onDone(); return; }
+        if (!window._queueChimeCtx) window._queueChimeCtx = new AudioCtx();
+        const ctx = window._queueChimeCtx;
+        if (ctx.state === 'suspended') ctx.resume();
+
+        const style = localStorage.getItem('simklinik_chime_style') || 'elegan';
+        const presets = {
+            elegan:   { freqs: [587.33, 739.99, 880.00, 1318.51], step: 0.25, dur: 1.45, wait: 1450 },
+            tingtung: { freqs: [783.99, 587.33], step: 0.36, dur: 1.35, wait: 1250 },
+            bandara:  { freqs: [523.25, 659.25, 783.99, 1046.50], step: 0.22, dur: 1.25, wait: 1300 },
+            tegas:    { freqs: [880.00, 1108.73, 1318.51, 1760.00], step: 0.19, dur: 1.15, wait: 1200 }
+        };
+        const cfg = presets[style] || presets.elegan;
+        const now = ctx.currentTime;
+
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-12, now);
+        comp.knee.setValueAtTime(16, now);
+        comp.ratio.setValueAtTime(5, now);
+        comp.connect(ctx.destination);
+
+        const dryGain = ctx.createGain();
+        dryGain.gain.setValueAtTime(0.85, now);
+        dryGain.connect(comp);
+
+        const wetGain = ctx.createGain();
+        wetGain.gain.setValueAtTime(0.32, now);
+        const reverb = createHallReverb(ctx);
+        reverb.connect(wetGain);
+        wetGain.connect(comp);
+
+        cfg.freqs.forEach((freq, idx) => {
+            const t = now + idx * cfg.step;
+            const dur = idx === cfg.freqs.length - 1 ? cfg.dur : 0.9;
+
+            const partials = [
+                { mult: 1.0, peak: 0.52, decay: dur,        type: 'sine' },
+                { mult: 2.0, peak: 0.18, decay: dur * 0.48, type: 'sine' },
+                { mult: 3.0, peak: 0.07, decay: dur * 0.24, type: 'triangle' },
+                { mult: 4.0, peak: 0.03, decay: 0.12,       type: 'sine' }
+            ];
+            partials.forEach(p => {
+                const osc = ctx.createOscillator();
+                const g = ctx.createGain();
+                osc.type = p.type;
+                osc.frequency.setValueAtTime(freq * p.mult, t);
+
+                g.gain.setValueAtTime(0.0001, t);
+                g.gain.linearRampToValueAtTime(p.peak, t + 0.008);
+                g.gain.exponentialRampToValueAtTime(0.0001, t + p.decay);
+
+                osc.connect(g);
+                g.connect(dryGain);
+                g.connect(reverb);
+                osc.start(t);
+                osc.stop(t + p.decay + 0.06);
+            });
+        });
+
+        setTimeout(onDone, cfg.wait);
+    } catch (e) {
+        onDone();
+    }
+}
+
 function speakQueue(queueNo, patientName, polyName) {
     if (!voiceEnabled || !('speechSynthesis' in window)) return;
     const synth = window.speechSynthesis;
@@ -428,12 +513,14 @@ function speakQueue(queueNo, patientName, polyName) {
         }
     };
 
-    if (synth.speaking || synth.pending) {
-        synth.cancel();
-        setTimeout(startSpeak, 80);
-    } else {
-        startSpeak();
-    }
+    playQueueChime(() => {
+        if (synth.speaking || synth.pending) {
+            synth.cancel();
+            setTimeout(startSpeak, 80);
+        } else {
+            startSpeak();
+        }
+    });
 }
 
 $(document).on('click', '.js-queue-action', function () {
