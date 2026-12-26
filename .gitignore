@@ -17,6 +17,8 @@
 !/writable/session/index.html
 /writable/uploads/*
 !/writable/uploads/index.html
+/writable/telegram_alert.json
+/writable/telegram_last_alert.txt
 
 # Output testing & build
 /build/

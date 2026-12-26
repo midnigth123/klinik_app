@@ -139,10 +139,17 @@ class BridgingController extends BaseController
             ->get()
             ->getRowArray();
 
+        $encJson = $cfgJson;
+        try {
+            $encJson = 'ENC:' . base64_encode(\Config\Services::encrypter()->encrypt($cfgJson));
+        } catch (\Throwable $e) {
+            // Fallback only if encrypter key unavailable
+        }
+
         $data = [
             'environment' => in_array($env, ['simulation', 'sandbox', 'production'], true) ? $env : 'sandbox',
             'is_enabled'  => $isEnabled,
-            'config_json' => $cfgJson,
+            'config_json' => $encJson,
             'updated_at'  => date('Y-m-d H:i:s'),
         ];
 

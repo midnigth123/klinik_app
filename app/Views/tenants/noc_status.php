@@ -155,6 +155,9 @@
             </div>
         </div>
         <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button" id="btnToggleAlarm" class="btn btn-outline-warning btn-sm" title="Aktifkan/Matikan Suara Alarm Gangguan">
+                <i class="bi bi-volume-up-fill me-1"></i><span id="alarmLabel">Alarm: ON</span>
+            </button>
             <a href="<?= base_url('health') ?>" target="_blank" class="btn btn-outline-light btn-sm opacity-75">
                 <i class="bi bi-braces me-1"></i>JSON Health
             </a>
@@ -329,6 +332,55 @@ setInterval(function () {
     const el = document.getElementById('nocCountdown');
     if (el) el.textContent = sec;
 }, 1000);
+
+// Emergency 2-tone NOC Alarm (Web Audio API) when DB/Tenant is offline
+let alarmEnabled = localStorage.getItem('noc_alarm_enabled') !== '0';
+function updateAlarmBtn() {
+    const lbl = document.getElementById('alarmLabel');
+    const btn = document.getElementById('btnToggleAlarm');
+    if (!lbl || !btn) return;
+    lbl.textContent = alarmEnabled ? 'Alarm: ON' : 'Alarm: OFF';
+    btn.className = alarmEnabled ? 'btn btn-outline-warning btn-sm' : 'btn btn-outline-secondary btn-sm';
+}
+updateAlarmBtn();
+
+function playNocAlarm() {
+    if (!alarmEnabled) return;
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const pattern = [
+            { freq: 980, start: 0.0, dur: 0.22 },
+            { freq: 720, start: 0.24, dur: 0.24 },
+            { freq: 980, start: 0.62, dur: 0.22 },
+            { freq: 720, start: 0.86, dur: 0.28 }
+        ];
+        pattern.forEach(p => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(p.freq, ctx.currentTime + p.start);
+            gain.gain.setValueAtTime(0.18, ctx.currentTime + p.start);
+            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + p.start + p.dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + p.start);
+            osc.stop(ctx.currentTime + p.start + p.dur);
+        });
+    } catch (e) {}
+}
+
+document.getElementById('btnToggleAlarm')?.addEventListener('click', function () {
+    alarmEnabled = !alarmEnabled;
+    localStorage.setItem('noc_alarm_enabled', alarmEnabled ? '1' : '0');
+    updateAlarmBtn();
+    if (alarmEnabled) playNocAlarm();
+});
+
+<?php if (! $allOperational): ?>
+window.addEventListener('DOMContentLoaded', playNocAlarm);
+<?php endif; ?>
 
 const labels = ['Central (<?= esc($centralDb) ?>)'<?php foreach ($tenantHealth as $th) { echo ', ' . json_encode($th['code']); } ?>];
 const values = [<?= (float) $centralLatencyMs ?><?php foreach ($tenantHealth as $th) { echo ', ' . (float) $th['latency_ms']; } ?>];

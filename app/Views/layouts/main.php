@@ -448,6 +448,15 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 
     <!-- Page Content -->
     <main class="kl-content">
+        <?php if (session()->get('must_change_password') && $uri !== 'profil'): ?>
+            <div class="alert alert-warning border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
+                <div class="small fw-semibold">
+                    <i class="bi bi-shield-exclamation me-1 text-danger"></i>
+                    Akun Anda masih menggunakan password bawaan/default. Demi keamanan data RME, segera ganti password Anda.
+                </div>
+                <a href="<?= base_url('profil') ?>" class="btn btn-warning btn-sm fw-bold">Ganti Password Sekarang</a>
+            </div>
+        <?php endif; ?>
         <?= $this->renderSection('content') ?>
     </main>
 </div>

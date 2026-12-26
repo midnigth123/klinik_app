@@ -138,12 +138,16 @@ class TenantService
         $centralDev = $central->table('users')->where('username', 'dev')->get()->getRowArray();
         if (! $centralDev) {
             $mainBranch = $central->table('branches')->orderBy('is_main', 'DESC')->orderBy('id', 'ASC')->get()->getRowArray();
+            $devPass    = (string) env('saas.dev_default_password', '');
+            if ($devPass === '') {
+                $devPass = bin2hex(random_bytes(12));
+            }
             $central->table('users')->insert([
                 'branch_id'     => $mainBranch ? (int) $mainBranch['id'] : 1,
                 'username'      => 'dev',
                 'full_name'     => 'Developer Support (Admin)',
                 'role'          => 'admin',
-                'password_hash' => password_hash('dev12345', PASSWORD_BCRYPT),
+                'password_hash' => password_hash($devPass, PASSWORD_BCRYPT),
                 'is_active'     => 1,
                 'created_at'    => $now,
                 'updated_at'    => $now,
@@ -446,11 +450,15 @@ class TenantService
         $appUser = $cfg['username'] ?? 'klinik_user';
         $appPass = $cfg['password'] ?? '';
 
-        // Try with app user first; fallback to env DB_ADMIN or default docker root
+        // Try with app user first; fallback to configured DB admin credentials from .env
         $attempts = [
             [$appUser, $appPass],
-            [env('database.admin.username', 'root'), env('database.admin.password', 'root_klinik_2026')],
         ];
+        $adminUser = (string) env('database.admin.username', '');
+        $adminPass = (string) env('database.admin.password', '');
+        if ($adminUser !== '' && $adminPass !== '') {
+            $attempts[] = [$adminUser, $adminPass];
+        }
 
         $lastErr = '';
         foreach ($attempts as [$user, $pass]) {

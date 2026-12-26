@@ -24,7 +24,15 @@ class BpjsPcareService
             ->get()
             ->getRowArray();
 
-        $cfg = $row ? (json_decode((string) $row['config_json'], true) ?: []) : [];
+        $rawJson = $row ? (string) $row['config_json'] : '';
+        if (str_starts_with($rawJson, 'ENC:')) {
+            try {
+                $rawJson = (string) \Config\Services::encrypter()->decrypt(base64_decode(substr($rawJson, 4)));
+            } catch (\Throwable $e) {
+                $rawJson = '{}';
+            }
+        }
+        $cfg = $rawJson !== '' ? (json_decode($rawJson, true) ?: []) : [];
 
         return [
             'environment'      => $row['environment'] ?? 'sandbox',

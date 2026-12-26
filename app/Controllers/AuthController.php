@@ -94,19 +94,24 @@ class AuthController extends BaseController
             $branchId = $mainBranch ? (int) $mainBranch['id'] : 1;
         }
 
+        $this->session->regenerate(true);
+        $isDefaultPass = password_verify('Klinik2026!', $user['password_hash'])
+            || password_verify('admin123', $user['password_hash']);
+
         $this->session->set([
-            'is_logged_in'     => true,
-            'user_id'          => (int) $user['id'],
-            'username'         => $user['username'],
-            'full_name'        => $user['full_name'],
-            'role'             => $user['role'],
-            'branch_id'        => $branchId,
-            'active_branch_id' => $branchId,
-            'tenant_code'       => $tenantCode,
-            'tenant_name'       => $tenantName,
-            'tenant_db'         => $tenantDb,
-            'tenant_expired_at' => $tenantExp,
-            'tenant_plan'       => $tenantPlan,
+            'is_logged_in'         => true,
+            'user_id'              => (int) $user['id'],
+            'username'             => $user['username'],
+            'full_name'            => $user['full_name'],
+            'role'                 => $user['role'],
+            'branch_id'            => $branchId,
+            'active_branch_id'     => $branchId,
+            'tenant_code'          => $tenantCode,
+            'tenant_name'          => $tenantName,
+            'tenant_db'            => $tenantDb,
+            'tenant_expired_at'    => $tenantExp,
+            'tenant_plan'          => $tenantPlan,
+            'must_change_password' => $isDefaultPass,
         ]);
 
         $this->db->table('users')->where('id', $user['id'])->update([
@@ -193,8 +198,8 @@ class AuthController extends BaseController
         $newPass     = (string) $this->request->getPost('new_password');
         $confirmPass = (string) $this->request->getPost('confirm_password');
 
-        if ($currentPass === '' || $newPass === '' || strlen($newPass) < 6) {
-            return redirect()->back()->with('error', 'Password baru minimal 6 karakter dan seluruh kolom wajib diisi.');
+        if ($currentPass === '' || $newPass === '' || strlen($newPass) < 8 || ! preg_match('/[A-Za-z]/', $newPass) || ! preg_match('/\d/', $newPass)) {
+            return redirect()->back()->with('error', 'Password baru minimal 8 karakter serta wajib mengandung huruf dan angka.');
         }
         if ($newPass !== $confirmPass) {
             return redirect()->back()->with('error', 'Konfirmasi password baru tidak cocok.');
@@ -210,6 +215,7 @@ class AuthController extends BaseController
             'updated_at'    => date('Y-m-d H:i:s'),
         ]);
 
+        $this->session->set('must_change_password', false);
         $this->audit->log('CHANGE_PASSWORD', 'users', $userId, 'User memperbarui password secara mandiri: ' . $user['username']);
 
         return redirect()->to('/profil')->with('success', 'Password Anda berhasil diperbarui.');

@@ -1065,7 +1065,13 @@ class MasterController extends BaseController
         $logoFile = $this->request->getFile('clinic_logo');
         if ($logoFile && $logoFile->isValid() && ! $logoFile->hasMoved()) {
             $ext = strtolower($logoFile->getExtension());
-            if (in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'svg'], true) && $logoFile->getSizeByUnit('mb') <= 2) {
+            $mime = (string) $logoFile->getMimeType();
+            $allowedMimes = ['image/png', 'image/jpeg', 'image/webp'];
+            if (in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)
+                && in_array($mime, $allowedMimes, true)
+                && $logoFile->getSizeByUnit('mb') <= 2
+                && @getimagesize($logoFile->getTempName()) !== false
+            ) {
                 $logoDir = FCPATH . 'uploads/logos';
                 if (! is_dir($logoDir)) {
                     mkdir($logoDir, 0775, true);

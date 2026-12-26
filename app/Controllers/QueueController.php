@@ -211,6 +211,10 @@ class QueueController extends BaseController
     {
         $branch   = $this->resolveDisplayBranch();
         $branchId = (int) $branch['id'];
+        $requiredPin = (string) env('kiosk.pin', '');
+        if ($requiredPin !== '' && (string) $this->request->getPost('pin') !== $requiredPin) {
+            return $this->jsonError('PIN perangkat Kiosk tidak valid.', 403);
+        }
         $today    = date('Y-m-d');
 
         $currentCalls = $this->db->table('visits v')
@@ -318,6 +322,45 @@ class QueueController extends BaseController
                     ->where('queue_status', 'menunggu')
                     ->where('id <', (int) $myVisit['id'])
                     ->countAllResults();
+            } elseif (! $myVisit && $this->db->tableExists('appointments')) {
+                $app = $this->db->table('appointments a')
+                    ->select('a.*, pol.name as poly_name, d.full_name as doctor_name')
+                    ->join('polyclinics pol', 'pol.id = a.polyclinic_id')
+                    ->join('doctors d', 'd.id = a.doctor_id')
+                    ->where('a.branch_id', $branchId)
+                    ->where('a.appointment_date', $today)
+                    ->where('a.status !=', 'batal')
+                    ->groupStart()
+                        ->where('a.queue_number', $regQuery)
+                        ->orWhere('a.booking_code', $regQuery)
+                    ->groupEnd()
+                    ->orderBy('a.id', 'DESC')
+                    ->get()
+                    ->getRowArray();
+
+                if ($app && ! empty($app['queue_number'])) {
+                    $myVisit = [
+                        'queue_number' => $app['queue_number'],
+                        'poly_name'    => $app['poly_name'],
+                        'doctor_name'  => $app['doctor_name'],
+                        'queue_status' => 'terdaftar_online',
+                    ];
+                    $aheadVisits = $this->db->table('visits')
+                        ->where('branch_id', $branchId)
+                        ->where('polyclinic_id', (int) $app['polyclinic_id'])
+                        ->where('visit_date', $today)
+                        ->where('queue_status', 'menunggu')
+                        ->countAllResults();
+                    $aheadApps = $this->db->table('appointments')
+                        ->where('branch_id', $branchId)
+                        ->where('polyclinic_id', (int) $app['polyclinic_id'])
+                        ->where('appointment_date', $today)
+                        ->where('status !=', 'batal')
+                        ->where('visit_id IS NULL', null, false)
+                        ->where('queue_seq <', (int) ($app['queue_seq'] ?? 0))
+                        ->countAllResults();
+                    $aheadCount = $aheadVisits + $aheadApps;
+                }
             }
         }
 
@@ -397,12 +440,25 @@ class QueueController extends BaseController
 
     public function kioskLookup()
     {
+        $throttler = \Config\Services::throttler();
+        if (! $throttler->check('kiosk_lookup_' . md5((string) $this->request->getIPAddress()), 15, MINUTE)) {
+            return $this->jsonError('Terlalu banyak permintaan. Silakan tunggu 1 menit.', 429);
+        }
+
         $q = trim((string) $this->request->getGet('q'));
         if ($q === '') {
             return $this->jsonError('Masukkan No. RM atau NIK.');
         }
 
+        $branch   = $this->resolveDisplayBranch();
+        $branchId = (int) $branch['id'];
+        $requiredPin = (string) env('kiosk.pin', '');
+        if ($requiredPin !== '' && (string) $this->request->getGet('pin') !== $requiredPin) {
+            return $this->jsonError('PIN perangkat Kiosk tidak valid.', 403);
+        }
+
         $patient = $this->db->table('patients')
+            ->where('branch_id', $branchId)
             ->where('is_active', 1)
             ->groupStart()
                 ->where('no_rm', $q)
@@ -416,11 +472,21 @@ class QueueController extends BaseController
             return $this->jsonError('Data pasien tidak ditemukan. Silakan ke loket pendaftaran untuk pasien baru.');
         }
 
+        // Mask patient name on public kiosk lookup to protect PII (UU PDP)
+        $words = preg_split('/\s+/', trim((string) $patient['full_name'])) ?: [];
+        $maskedParts = array_map(static function (string $w): string {
+            $len = mb_strlen($w);
+            if ($len <= 2) {
+                return mb_substr($w, 0, 1) . '*';
+            }
+            return mb_substr($w, 0, 2) . str_repeat('*', min(5, $len - 2));
+        }, $words);
+
         return $this->jsonSuccess('Pasien ditemukan.', [
             'patient' => [
                 'id'        => (int) $patient['id'],
                 'no_rm'     => $patient['no_rm'],
-                'full_name' => $patient['full_name'],
+                'full_name' => implode(' ', $maskedParts),
                 'age'       => hitung_umur($patient['birth_date']),
                 'gender'    => $patient['gender'] === 'L' ? 'Laki-laki' : 'Perempuan',
             ],
@@ -429,8 +495,17 @@ class QueueController extends BaseController
 
     public function kioskRegister()
     {
+        $throttler = \Config\Services::throttler();
+        if (! $throttler->check('kiosk_reg_' . md5((string) $this->request->getIPAddress()), 6, MINUTE)) {
+            return $this->jsonError('Terlalu banyak pendaftaran dari perangkat ini. Tunggu 1 menit.', 429);
+        }
+
         $branch   = $this->resolveDisplayBranch();
         $branchId = (int) $branch['id'];
+        $requiredPin = (string) env('kiosk.pin', '');
+        if ($requiredPin !== '' && (string) $this->request->getPost('pin') !== $requiredPin) {
+            return $this->jsonError('PIN perangkat Kiosk tidak valid.', 403);
+        }
         $today    = date('Y-m-d');
         $now      = date('Y-m-d H:i:s');
 

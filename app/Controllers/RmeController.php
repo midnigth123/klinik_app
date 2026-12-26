@@ -98,6 +98,8 @@ class RmeController extends BaseController
             $this->audit->log('START_EXAM', 'visits', $visitId, 'Memulai pemeriksaan RME untuk ' . $visit['no_registrasi']);
         }
 
+        $this->audit->log('VIEW_RME', 'visits', $visitId, 'Membuka Workspace RME pasien ' . $visit['no_registrasi']);
+
         $assessment = $this->db->table('rme_assessments')->where('visit_id', $visitId)->get()->getRowArray();
         $assessmentAddendums = [];
         if ($assessment) {
@@ -977,6 +979,8 @@ class RmeController extends BaseController
             return redirect()->to('/rme')->with('error', 'Kunjungan tidak ditemukan.');
         }
 
+        $this->audit->log('VIEW_RME', 'visits', $visitId, 'Membuka Workspace RME pasien ' . $visit['no_registrasi']);
+
         $assessment = $this->db->table('rme_assessments')->where('visit_id', $visitId)->get()->getRowArray();
         $cpptList   = $this->db->table('rme_cppt')->where('visit_id', $visitId)->orderBy('id', 'ASC')->get()->getResultArray();
         $prescriptions = $this->db->table('prescriptions')->where('visit_id', $visitId)->get()->getResultArray();
@@ -1177,9 +1181,11 @@ class RmeController extends BaseController
             return $this->jsonError('File gambar/radiologi tidak valid atau gagal diunggah.');
         }
 
-        $ext = strtolower($file->getExtension());
-        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true)) {
-            return $this->jsonError('Format file harus JPG, PNG, WEBP, atau PDF.');
+        $ext  = strtolower($file->getExtension());
+        $mime = (string) $file->getMimeType();
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'pdf'], true) || ! in_array($mime, $allowedMimes, true)) {
+            return $this->jsonError('Format file tidak valid. Harus JPG, PNG, WEBP, atau PDF asli.');
         }
         if ($file->getSizeByUnit('mb') > 8) {
             return $this->jsonError('Ukuran file maksimal 8 MB.');
@@ -1195,8 +1201,9 @@ class RmeController extends BaseController
             $title = $file->getClientName();
         }
 
-        $subDir    = 'rme_media/' . date('Ym');
-        $targetDir = WRITEPATH . 'uploads/' . $subDir;
+        $tenantPrefix = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($this->session->get('tenant_code') ?: 'central'));
+        $subDir       = $tenantPrefix . '/rme_media/' . date('Ym');
+        $targetDir    = WRITEPATH . 'uploads/' . $subDir;
         if (! is_dir($targetDir)) {
             mkdir($targetDir, 0775, true);
         }
@@ -1212,7 +1219,7 @@ class RmeController extends BaseController
             'category'         => $category,
             'title'            => $title,
             'file_path'        => $subDir . '/' . $newName,
-            'mime_type'        => $file->getClientMimeType() ?: ('image/' . $ext),
+            'mime_type'        => $mime,
             'file_size'        => (int) $file->getSize(),
             'notes'            => trim((string) $this->request->getPost('notes')) ?: null,
             'uploaded_by'      => (int) $this->session->get('user_id'),

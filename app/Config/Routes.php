@@ -14,16 +14,19 @@ $routes->get('logout', 'AuthController::logout');
 
 // Public Waiting Room TV Display, Mobile Queue Checker, Self Check-In Kiosk & Health Check
 $routes->get('health', 'TenantController::healthCheck');
-$routes->get('status', 'TenantController::nocStatus');
 $routes->get('antrian/display', 'QueueController::display');
 $routes->get('antrian/display-data', 'QueueController::displayData');
 $routes->get('antrian/cek', 'QueueController::publicCheck');
 $routes->get('antrian/kiosk', 'QueueController::kiosk');
 $routes->get('antrian/kiosk/lookup', 'QueueController::kioskLookup');
 $routes->post('antrian/kiosk/register', 'QueueController::kioskRegister');
+$routes->get('booking', 'AppointmentController::publicBooking');
+$routes->get('booking/queue-info', 'AppointmentController::publicQueueInfo');
+$routes->post('booking', 'AppointmentController::publicBookingSubmit');
 
 // Authenticated Routes
 $routes->group('', ['filter' => 'auth'], static function ($routes) {
+    $routes->get('status', 'TenantController::nocStatus', ['filter' => 'role:admin']);
     $routes->get('dashboard', 'DashboardController::index');
     $routes->get('notifications/poll', 'NotificationController::poll');
     $routes->get('profil', 'AuthController::profile');
@@ -45,6 +48,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
         $routes->post('store', 'AppointmentController::store');
         $routes->post('status/(:num)', 'AppointmentController::updateStatus/$1');
         $routes->post('wa-reminded/(:num)', 'AppointmentController::markWaReminded/$1');
+        $routes->get('checkin-preview/(:num)', 'AppointmentController::checkinPreview/$1');
         $routes->post('checkin/(:num)', 'AppointmentController::checkin/$1');
     });
 
@@ -142,6 +146,7 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
     // Manajemen Tenant Multi-Database (Central Admin Only)
     $routes->group('tenants', ['filter' => 'role:admin'], static function ($routes) {
         $routes->get('/', 'TenantController::index');
+        $routes->get('status', 'TenantController::nocStatus');
         $routes->post('store', 'TenantController::store');
         $routes->post('sync-all', 'TenantController::syncAll');
         $routes->post('toggle/(:num)', 'TenantController::toggleStatus/$1');

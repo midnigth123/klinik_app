@@ -395,19 +395,21 @@ class TenantController extends BaseController
             TenantService::sendEmergencyAlert(
                 "🚨 <b>[SIMKLINIK ALERT - SERVER/DB OFFLINE]</b>\n"
                 . "Endpoint: <code>/health</code>\n"
-                . "Error: " . htmlspecialchars($e->getMessage()) . "\n"
                 . "Waktu: " . date('d M Y H:i:s') . " WIB"
             );
 
             return $this->response->setStatusCode(503)->setJSON([
                 'status'  => 'error',
-                'message' => $e->getMessage(),
+                'message' => 'Service unavailable',
             ]);
         }
     }
 
     public function nocStatus()
     {
+        if ($redir = $this->guardCentralAdmin()) {
+            return $redir;
+        }
         $t0 = microtime(true);
         $centralOk = true;
         $centralTables = 0;
