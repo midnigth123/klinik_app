@@ -148,7 +148,7 @@
 </div>
 
 <!-- Modal Daftarkan Paket ke Pasien -->
-<div class="modal fade" id="modalAssignPaket" tabindex="-1">
+<div class="modal fade" id="modalAssignPaket" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form action="<?= base_url('paket-perawatan/assign') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -186,7 +186,7 @@
 </div>
 
 <!-- Modal Tambah Master Paket -->
-<div class="modal fade" id="modalAddMasterPaket" tabindex="-1">
+<div class="modal fade" id="modalAddMasterPaket" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form action="<?= base_url('paket-perawatan/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>

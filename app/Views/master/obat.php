@@ -137,7 +137,7 @@
 </div>
 
 <!-- Modal Tambah Obat -->
-<div class="modal fade" id="modalAddMed" tabindex="-1">
+<div class="modal fade" id="modalAddMed" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('master/obat/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -200,7 +200,7 @@
 </div>
 
 <!-- Modal Edit Obat -->
-<div class="modal fade" id="modalEditMed" tabindex="-1">
+<div class="modal fade" id="modalEditMed" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditMed" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -269,7 +269,7 @@
 </div>
 
 <!-- Modal Detail Batch per Kode Obat -->
-<div class="modal fade" id="modalMedBatches" tabindex="-1">
+<div class="modal fade" id="modalMedBatches" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
@@ -317,7 +317,7 @@
 </div>
 
 <!-- Modal Import Excel / CSV & Download Template -->
-<div class="modal fade" id="modalImportMed" tabindex="-1">
+<div class="modal fade" id="modalImportMed" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <form action="<?= base_url('master/obat/import') ?>" method="post" enctype="multipart/form-data" class="modal-content" id="formImportMed">
             <?= csrf_field() ?>

@@ -1331,3 +1331,18 @@ body.sidebar-collapsed .kl-nav-link {
         background: #ffffff !important;
     }
 }
+
+/* WCAG 2.1 AA: Keyboard Focus Ring & Readable Muted Text Contrast */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+    outline: 2px solid #0f766e !important;
+    outline-offset: 2px !important;
+}
+
+.text-muted {
+    color: #475569 !important;
+}

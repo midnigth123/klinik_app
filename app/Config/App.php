@@ -203,6 +203,10 @@ class App extends BaseConfig
     public function __construct()
     {
         parent::__construct();
+        $allowed = trim((string) env('app.allowedHostnames', ''));
+        if ($allowed !== '') {
+            $this->allowedHostnames = array_values(array_filter(array_map('trim', explode(',', $allowed))));
+        }
         $isHttps = (! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
         if (! empty($_SERVER['HTTP_HOST']) && preg_match('/^[a-zA-Z0-9.\-:]+$/', (string) $_SERVER['HTTP_HOST'])) {

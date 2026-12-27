@@ -63,10 +63,12 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
     <link href="https://cdn.jsdelivr.net/npm/select2-bootstrap-5-theme@1.3.0/dist/select2-bootstrap-5-theme.min.css" rel="stylesheet">
 
     <!-- Custom Clinical Light Theme -->
-    <link href="<?= base_url('assets/css/klinik.css?v=16') ?>" rel="stylesheet">
+    <link href="<?= base_url('assets/css/klinik.css?v=17') ?>" rel="stylesheet">
     <?= $this->renderSection('styles') ?>
 </head>
 <body>
+<a href="#mainContent" class="visually-hidden-focusable btn btn-teal btn-sm position-fixed top-0 start-0 m-2" style="z-index:2000;">Lewati ke konten utama</a>
+<div id="a11yLiveRegion" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
 
 <!-- Fixed Left Sidebar -->
 <aside class="kl-sidebar no-print">
@@ -352,7 +354,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
     <!-- Topbar Ringkas -->
     <header class="kl-topbar no-print">
         <div class="d-flex align-items-center gap-3" style="min-width:0;">
-            <button type="button" id="btnSidebarToggle" class="kl-topbar-toggle" title="Toggle Menu">
+            <button type="button" id="btnSidebarToggle" class="kl-topbar-toggle" title="Toggle Menu" aria-label="Toggle menu navigasi">
                 <i class="bi bi-layout-sidebar-inset fs-6"></i>
             </button>
             <div>
@@ -417,7 +419,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 
             <!-- Notifikasi Real-Time -->
             <div class="dropdown">
-                <button type="button" id="btnNotifBell" class="kl-topbar-toggle position-relative" data-bs-toggle="dropdown" title="Notifikasi Klinik">
+                <button type="button" id="btnNotifBell" class="kl-topbar-toggle position-relative" data-bs-toggle="dropdown" title="Notifikasi Klinik" aria-label="Notifikasi Klinik">
                     <i class="bi bi-bell"></i>
                     <span id="notifBadgeCount" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none" style="font-size:0.62rem;">0</span>
                 </button>
@@ -478,7 +480,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
     <?php endif; ?>
 
     <!-- Page Content -->
-    <main class="kl-content">
+    <main id="mainContent" tabindex="-1" class="kl-content">
         <?php if (session()->get('must_change_password') && $uri !== 'profil'): ?>
             <div class="alert alert-warning border-warning d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 no-print">
                 <div class="small fw-semibold">
@@ -551,7 +553,7 @@ $isSistemOpen = str_starts_with($uri, 'master/cabang')
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-<script src="<?= base_url('assets/js/klinik.js?v=7') ?>"></script>
+<script src="<?= base_url('assets/js/klinik.js?v=8') ?>"></script>
 
 <script>
     <?php if (session()->getFlashdata('success')): ?>

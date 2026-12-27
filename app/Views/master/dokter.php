@@ -90,7 +90,7 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
 </div>
 
 <!-- Modal Add Doctor -->
-<div class="modal fade" id="modalAddDoctor" tabindex="-1">
+<div class="modal fade" id="modalAddDoctor" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form action="<?= base_url('master/dokter/store') ?>" method="post" enctype="multipart/form-data" class="modal-content">
             <?= csrf_field() ?>
@@ -160,7 +160,7 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
 </div>
 
 <!-- Modal Edit Doctor -->
-<div class="modal fade" id="modalEditDoctor" tabindex="-1">
+<div class="modal fade" id="modalEditDoctor" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form id="formEditDoctor" method="post" enctype="multipart/form-data" class="modal-content">
             <?= csrf_field() ?>
@@ -245,7 +245,7 @@ $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6
 </div>
 
 <!-- Modal Tambah Jadwal -->
-<div class="modal fade" id="modalAddSchedule" tabindex="-1">
+<div class="modal fade" id="modalAddSchedule" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-sm">
         <form id="formAddSchedule" method="post" class="modal-content">
             <?= csrf_field() ?>

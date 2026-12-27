@@ -59,7 +59,7 @@
 </div>
 
 <!-- Modal Tambah Supplier -->
-<div class="modal fade" id="modalAddSupplier" tabindex="-1">
+<div class="modal fade" id="modalAddSupplier" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('farmasi/supplier/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -104,7 +104,7 @@
 </div>
 
 <!-- Modal Edit Supplier -->
-<div class="modal fade" id="modalEditSupplier" tabindex="-1">
+<div class="modal fade" id="modalEditSupplier" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditSupplier" method="post" class="modal-content">
             <?= csrf_field() ?>

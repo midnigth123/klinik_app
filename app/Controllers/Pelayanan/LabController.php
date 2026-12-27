@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Pelayanan;
+
+use App\Controllers\BaseController;
 
 class LabController extends BaseController
 {

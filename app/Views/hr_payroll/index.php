@@ -403,7 +403,7 @@ $gpsRadiusM    = (int) ($gpsSetting['gps_radius_m'] ?? 100);
 
 <?php if ($isHrManager): ?>
 <!-- Modal Edit Komponen Gaji -->
-<div class="modal fade" id="modalEditProfile" tabindex="-1">
+<div class="modal fade" id="modalEditProfile" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form action="<?= base_url('hr/profile/save') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -457,7 +457,7 @@ $gpsRadiusM    = (int) ($gpsSetting['gps_radius_m'] ?? 100);
 </div>
 
 <!-- Modal Edit Bonus / Kasbon Payroll -->
-<div class="modal fade" id="modalEditPayroll" tabindex="-1">
+<div class="modal fade" id="modalEditPayroll" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <form id="formEditPayroll" method="post" class="modal-content">
             <?= csrf_field() ?>

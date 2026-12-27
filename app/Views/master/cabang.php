@@ -190,7 +190,7 @@
 </div>
 
 <!-- Modal Tambah Cabang -->
-<div class="modal fade" id="modalAddBranch" tabindex="-1">
+<div class="modal fade" id="modalAddBranch" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('master/cabang/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -235,7 +235,7 @@
 </div>
 
 <!-- Modal Edit Cabang -->
-<div class="modal fade" id="modalEditBranch" tabindex="-1">
+<div class="modal fade" id="modalEditBranch" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditBranch" method="post" class="modal-content">
             <?= csrf_field() ?>

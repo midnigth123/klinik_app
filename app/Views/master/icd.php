@@ -94,7 +94,7 @@
 </div>
 
 <!-- Modal Add ICD-10 -->
-<div class="modal fade" id="modalAddIcd10" tabindex="-1">
+<div class="modal fade" id="modalAddIcd10" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('master/icd10/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -113,7 +113,7 @@
 </div>
 
 <!-- Modal Edit ICD-10 -->
-<div class="modal fade" id="modalEditIcd10" tabindex="-1">
+<div class="modal fade" id="modalEditIcd10" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditIcd10" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -133,7 +133,7 @@
 </div>
 
 <!-- Modal Add ICD-9 -->
-<div class="modal fade" id="modalAddIcd9" tabindex="-1">
+<div class="modal fade" id="modalAddIcd9" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('master/icd9/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -151,7 +151,7 @@
 </div>
 
 <!-- Modal Edit ICD-9 -->
-<div class="modal fade" id="modalEditIcd9" tabindex="-1">
+<div class="modal fade" id="modalEditIcd9" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditIcd9" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -170,7 +170,7 @@
 </div>
 <?= $this->endSection() ?>
 
-<div class="modal fade" id="modalImportIcd10" tabindex="-1">
+<div class="modal fade" id="modalImportIcd10" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form action="<?= base_url('master/icd10/import') ?>" method="post" enctype="multipart/form-data">

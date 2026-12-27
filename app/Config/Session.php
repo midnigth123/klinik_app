@@ -124,4 +124,17 @@ class Session extends BaseConfig
      * seconds.
      */
     public int $lockMaxRetries = 300;
+
+    public function __construct()
+    {
+        parent::__construct();
+        $driver = strtolower((string) env('session.driver', ''));
+        if ($driver === 'database') {
+            $this->driver   = \CodeIgniter\Session\Handlers\DatabaseHandler::class;
+            $this->savePath = (string) env('session.savePath', 'ci_sessions');
+        } elseif ($driver === 'redis') {
+            $this->driver   = \CodeIgniter\Session\Handlers\RedisHandler::class;
+            $this->savePath = (string) env('session.savePath', 'tcp://127.0.0.1:6379');
+        }
+    }
 }

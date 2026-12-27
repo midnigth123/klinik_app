@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Pelayanan;
+
+use App\Controllers\BaseController;
 
 use App\Libraries\BillingService;
 
@@ -1067,16 +1069,32 @@ class RmeController extends BaseController
         $assessment = $this->db->table('rme_assessments')->where('visit_id', $visitId)->get()->getRowArray();
         $cpptList   = $this->db->table('rme_cppt')->where('visit_id', $visitId)->orderBy('id', 'ASC')->get()->getResultArray();
         $prescriptions = $this->db->table('prescriptions')->where('visit_id', $visitId)->get()->getResultArray();
-        foreach ($prescriptions as &$rx) {
-            $rx['items'] = $this->db->table('prescription_items')->where('prescription_id', $rx['id'])->get()->getResultArray();
+        if ($prescriptions !== []) {
+            $rxIds   = array_map(static fn ($r) => (int) $r['id'], $prescriptions);
+            $allRxIt = $this->db->table('prescription_items')->whereIn('prescription_id', $rxIds)->get()->getResultArray();
+            $rxMap   = [];
+            foreach ($allRxIt as $it) {
+                $rxMap[(int) $it['prescription_id']][] = $it;
+            }
+            foreach ($prescriptions as &$rx) {
+                $rx['items'] = $rxMap[(int) $rx['id']] ?? [];
+            }
+            unset($rx);
         }
-        unset($rx);
 
         $labOrders = $this->db->table('lab_orders')->where('visit_id', $visitId)->get()->getResultArray();
-        foreach ($labOrders as &$lo) {
-            $lo['items'] = $this->db->table('lab_order_items')->where('lab_order_id', $lo['id'])->get()->getResultArray();
+        if ($labOrders !== []) {
+            $loIds   = array_map(static fn ($l) => (int) $l['id'], $labOrders);
+            $allLoIt = $this->db->table('lab_order_items')->whereIn('lab_order_id', $loIds)->get()->getResultArray();
+            $loMap   = [];
+            foreach ($allLoIt as $it) {
+                $loMap[(int) $it['lab_order_id']][] = $it;
+            }
+            foreach ($labOrders as &$lo) {
+                $lo['items'] = $loMap[(int) $lo['id']] ?? [];
+            }
+            unset($lo);
         }
-        unset($lo);
 
         $this->audit->log('PRINT_RESUME', 'visits', $visitId, 'Mencetak Resume Medis kunjungan ' . $visit['no_registrasi']);
 

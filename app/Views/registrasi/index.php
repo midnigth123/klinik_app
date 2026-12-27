@@ -147,7 +147,7 @@
 </div>
 
 <!-- Modal Daftar Pasien Baru Cepat -->
-<div class="modal fade" id="modalQuickPatient" tabindex="-1">
+<div class="modal fade" id="modalQuickPatient" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form id="formQuickPatient" class="modal-content">
             <div class="modal-header">

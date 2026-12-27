@@ -344,7 +344,7 @@
 <?php endif; ?>
 
 <!-- Modal Tambah Tenant Baru -->
-<div class="modal fade" id="modalAddTenant" tabindex="-1">
+<div class="modal fade" id="modalAddTenant" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <form action="<?= base_url('tenants/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -457,7 +457,7 @@
     </div>
 </div>
 <!-- Modal Edit Langganan Tenant -->
-<div class="modal fade" id="modalEditSub" tabindex="-1">
+<div class="modal fade" id="modalEditSub" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <form id="formEditSub" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -583,7 +583,7 @@
 </div>
 
 <!-- Modal 1: Master Paket Langganan -->
-<div class="modal fade" id="modalMasterPlans" tabindex="-1">
+<div class="modal fade" id="modalMasterPlans" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-white">
@@ -696,7 +696,7 @@
 </div>
 
 <!-- Modal 2: Riwayat Billing SaaS -->
-<div class="modal fade" id="modalBillingLogs" tabindex="-1">
+<div class="modal fade" id="modalBillingLogs" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header bg-white">
@@ -773,7 +773,7 @@
 </div>
 
 <!-- Modal 3: Dashboard Monitor NOC -->
-<div class="modal fade" id="modalNocMonitor" tabindex="-1">
+<div class="modal fade" id="modalNocMonitor" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
@@ -795,7 +795,7 @@
 </div>
 
 <!-- Modal 4: Bot Alert Server (Telegram & Health Check) -->
-<div class="modal fade" id="modalTelegramAlert" tabindex="-1">
+<div class="modal fade" id="modalTelegramAlert" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <form action="<?= base_url('tenants/telegram/save') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -869,7 +869,7 @@
 </div>
 
 <!-- Modal Edit Tenant -->
-<div class="modal fade" id="modalEditTenant" tabindex="-1">
+<div class="modal fade" id="modalEditTenant" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form id="formEditTenant" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -921,7 +921,7 @@
 </div>
 
 <!-- Modal Hapus Tenant -->
-<div class="modal fade" id="modalDeleteTenant" tabindex="-1">
+<div class="modal fade" id="modalDeleteTenant" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form id="formDeleteTenant" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -945,7 +945,7 @@
 </div>
 
 <!-- Modal 5: Versi & Riwayat Migrasi -->
-<div class="modal fade" id="modalMigrations" tabindex="-1">
+<div class="modal fade" id="modalMigrations" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">

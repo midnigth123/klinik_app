@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Sistem;
+
+use App\Controllers\BaseController;
 
 use App\Libraries\BpjsPcareService;
 use App\Libraries\SatuSehatService;

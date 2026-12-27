@@ -867,7 +867,7 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                                 <label class="form-label small fw-semibold mb-0"><i class="bi bi-pen text-teal me-1"></i>Tanda Tangan Digital Pasien / Wali</label>
                                 <button type="button" class="btn btn-light btn-sm border py-0 px-2" id="btnClearSig" style="font-size:0.74rem;">Hapus TTD</button>
                             </div>
-                            <canvas id="consentSigPad" width="380" height="125" style="width:100%;height:125px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;touch-action:none;cursor:crosshair;"></canvas>
+                            <canvas id="consentSigPad" width="380" height="125" role="img" aria-label="Area tanda tangan digital pasien atau wali" style="width:100%;height:125px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;touch-action:none;cursor:crosshair;"></canvas>
                             <input type="hidden" name="signature_data" id="consentSigInput">
                         </div>
                     </div>
@@ -1029,7 +1029,7 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
 </div>
 
 <!-- MODAL RIWAYAT KUNJUNGAN PASIEN -->
-<div class="modal fade" id="modalHistory" tabindex="-1">
+<div class="modal fade" id="modalHistory" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">
@@ -1195,7 +1195,7 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
                                 <label class="form-label small fw-semibold mb-0"><i class="bi bi-pen text-teal me-1"></i>Tanda Tangan Digital Pasien / Wali</label>
                                 <button type="button" class="btn btn-light btn-sm border py-0 px-2" id="btnClearSig" style="font-size:0.74rem;">Hapus TTD</button>
                             </div>
-                            <canvas id="consentSigPad" width="380" height="125" style="width:100%;height:125px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;touch-action:none;cursor:crosshair;"></canvas>
+                            <canvas id="consentSigPad" width="380" height="125" role="img" aria-label="Area tanda tangan digital pasien atau wali" style="width:100%;height:125px;border:1.5px dashed #94a3b8;border-radius:10px;background:#f8fafc;touch-action:none;cursor:crosshair;"></canvas>
                             <input type="hidden" name="signature_data" id="consentSigInput">
                         </div>
                     </div>
@@ -1357,7 +1357,7 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
 </div>
 
 <!-- MODAL ADDENDUM / REVISI TERLOG -->
-<div class="modal fade" id="modalAddendum" tabindex="-1">
+<div class="modal fade" id="modalAddendum" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formAddendum" class="modal-content">
             <input type="hidden" name="target_table" id="ad_target_table">
@@ -1388,7 +1388,7 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
 </div>
 
 <!-- MODAL PREVIEW HASIL USG / LAMPIRAN RME -->
-<div class="modal fade" id="modalUsgPreview" tabindex="-1">
+<div class="modal fade" id="modalUsgPreview" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
@@ -1407,7 +1407,7 @@ $specData = ! empty($assessment['specialist_data_json']) ? (json_decode($assessm
 </div>
 
 <!-- MODAL PREVIEW & CETAK DOKUMEN RME (RESUME / SURAT) -->
-<div class="modal fade" id="modalRmePrint" tabindex="-1">
+<div class="modal fade" id="modalRmePrint" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">

@@ -193,15 +193,15 @@
 
 <?php if (can_menu('registrasi')): ?>
 <!-- Modal Tambah Registrasi (RJ / IGD) -->
-<div class="modal fade" id="modalRegistrasi" tabindex="-1">
+<div class="modal fade" id="modalRegistrasi" tabindex="-1" aria-labelledby="modalRegistrasiLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header <?= $isIgdMode ? 'bg-rose-soft' : '' ?>">
-                <h6 class="modal-title fw-bold <?= $isIgdMode ? 'text-rose' : '' ?>">
+                <h6 class="modal-title fw-bold <?= $isIgdMode ? 'text-rose' : '' ?>" id="modalRegistrasiLabel">
                     <i class="bi <?= $isIgdMode ? 'bi-heart-pulse-fill text-rose' : 'bi-person-plus text-teal' ?> me-2"></i>
                     <?= $isIgdMode ? 'Registrasi Pasien IGD & Triase' : 'Registrasi Pasien Rawat Jalan' ?>
                 </h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body">
                 <!-- Panel Tambah Pasien Baru Inline (Collapsible) -->
@@ -361,8 +361,15 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label small fw-semibold">Keluhan Awal / Keperluan Kunjungan</label>
-                        <textarea name="chief_complaint" class="form-control" rows="2" placeholder="Contoh: Demam sejak 2 hari, nyeri dada, kontrol tekanan darah..."></textarea>
+                        <label class="form-label small fw-semibold" for="antrianChiefComplaint">Keluhan Awal / Keperluan Kunjungan</label>
+                        <textarea name="chief_complaint" id="antrianChiefComplaint" class="form-control" rows="2" placeholder="Contoh: Demam sejak 2 hari, nyeri dada, kontrol tekanan darah..."></textarea>
+                    </div>
+
+                    <div class="form-check p-2 px-3 rounded-3 bg-light border mb-3">
+                        <input class="form-check-input ms-0 me-2" type="checkbox" name="general_consent" value="1" id="antrianGeneralConsent" <?= $isIgdMode ? '' : 'required' ?>>
+                        <label class="form-check-label small" for="antrianGeneralConsent">
+                            Pasien/wali menyetujui <strong>General Consent</strong> &amp; pemrosesan data RME (<strong>UU PDP</strong> &amp; <strong>PMK 24/2022</strong>)<?= $isIgdMode ? ' <span class="text-muted">(opsional saat kondisi gawat darurat IGD)</span>' : '' ?>.
+                        </label>
                     </div>
 
                     <div class="d-flex justify-content-end gap-2 pt-2 border-top">
@@ -379,15 +386,15 @@
 <?php endif; ?>
 
 <!-- Modal Cetak Tiket Antrian (Same Tab Window) -->
-<div class="modal fade" id="modalTicketPrint" tabindex="-1">
+<div class="modal fade" id="modalTicketPrint" tabindex="-1" aria-labelledby="modalTicketPrintLabel" aria-hidden="true">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h6 class="modal-title fw-bold"><i class="bi bi-ticket-perforated text-teal me-2"></i>Tiket Antrian <span id="ticketModalNo" class="text-teal tabular-nums"></span></h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h6 class="modal-title fw-bold" id="modalTicketPrintLabel"><i class="bi bi-ticket-perforated text-teal me-2"></i>Tiket Antrian <span id="ticketModalNo" class="text-teal tabular-nums"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body p-2 bg-light">
-                <iframe id="ticketPrintFrame" style="width:100%;height:340px;border:0;border-radius:8px;background:#fff;"></iframe>
+                <iframe id="ticketPrintFrame" title="Pratinjau Cetak Tiket Antrian" style="width:100%;height:340px;border:0;border-radius:8px;background:#fff;"></iframe>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border btn-sm" data-bs-dismiss="modal">Tutup</button>

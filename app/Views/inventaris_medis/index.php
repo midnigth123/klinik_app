@@ -195,7 +195,7 @@
 </div>
 
 <!-- Modal Tambah BMHP -->
-<div class="modal fade" id="modalAddBmhp" tabindex="-1">
+<div class="modal fade" id="modalAddBmhp" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form action="<?= base_url('inventaris-medis/bmhp/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -247,7 +247,7 @@
 </div>
 
 <!-- Modal Tambah Alat Medis -->
-<div class="modal fade" id="modalAddAsset" tabindex="-1">
+<div class="modal fade" id="modalAddAsset" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form action="<?= base_url('inventaris-medis/asset/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>

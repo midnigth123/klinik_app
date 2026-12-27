@@ -97,7 +97,7 @@
 </div>
 
 <!-- Modal Input Hasil Lab -->
-<div class="modal fade" id="modalLabResult" tabindex="-1">
+<div class="modal fade" id="modalLabResult" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form id="formLabResult" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -140,7 +140,7 @@
 </div>
 
 <!-- Modal Preview & Cetak Hasil Lab (Same Tab Window) -->
-<div class="modal fade" id="modalLabPrint" tabindex="-1">
+<div class="modal fade" id="modalLabPrint" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">

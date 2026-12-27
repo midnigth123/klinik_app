@@ -90,7 +90,7 @@
 </div>
 
 <!-- Modal Tambah Pasien -->
-<div class="modal fade" id="modalAddPatient" tabindex="-1">
+<div class="modal fade" id="modalAddPatient" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form action="<?= base_url('master/pasien/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -189,7 +189,7 @@
 </div>
 
 <!-- Modal Edit Pasien -->
-<div class="modal fade" id="modalEditPatient" tabindex="-1">
+<div class="modal fade" id="modalEditPatient" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form id="formEditPatient" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -270,7 +270,7 @@
 </div>
 
 <!-- Modal Cetak Kartu Pasien (Same Tab Window) -->
-<div class="modal fade" id="modalPasienCard" tabindex="-1">
+<div class="modal fade" id="modalPasienCard" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-md modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">

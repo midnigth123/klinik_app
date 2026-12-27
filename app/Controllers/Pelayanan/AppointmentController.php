@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Pelayanan;
+
+use App\Controllers\BaseController;
 
 use App\Libraries\BillingService;
 
@@ -533,21 +535,14 @@ class AppointmentController extends BaseController
         }
 
         if (! $canReuseBookedQueue) {
-            $lastQueue = $this->db->table('visits')
-                ->selectMax('queue_seq', 'max_seq')
-                ->where('branch_id', $branchId)
-                ->where('polyclinic_id', (int) $poly['id'])
-                ->where('visit_date', $today)
-                ->get()
-                ->getRowArray();
-            $appMaxQueue = $this->db->table('appointments')
-                ->selectMax('queue_seq', 'max_seq')
-                ->where('branch_id', $branchId)
-                ->where('polyclinic_id', (int) $poly['id'])
-                ->where('appointment_date', $today)
-                ->where('status !=', 'batal')
-                ->get()
-                ->getRowArray();
+            $lastQueue = $this->db->query(
+                'SELECT COALESCE(MAX(`queue_seq`), 0) AS `max_seq` FROM `visits` WHERE `branch_id` = ? AND `polyclinic_id` = ? AND `visit_date` = ? FOR UPDATE',
+                [$branchId, (int) $poly['id'], $today]
+            )->getRowArray();
+            $appMaxQueue = $this->db->query(
+                "SELECT COALESCE(MAX(`queue_seq`), 0) AS `max_seq` FROM `appointments` WHERE `branch_id` = ? AND `polyclinic_id` = ? AND `appointment_date` = ? AND `status` != 'batal' FOR UPDATE",
+                [$branchId, (int) $poly['id'], $today]
+            )->getRowArray();
             $queueSeq    = max((int) ($lastQueue['max_seq'] ?? 0), (int) ($appMaxQueue['max_seq'] ?? 0)) + 1;
             $queueNumber = ($poly['queue_prefix'] ?: 'A') . '-' . str_pad((string) $queueSeq, 3, '0', STR_PAD_LEFT);
         }

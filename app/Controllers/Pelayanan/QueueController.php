@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Pelayanan;
+
+use App\Controllers\BaseController;
 
 use App\Libraries\BillingService;
 
@@ -247,55 +249,68 @@ class QueueController extends BaseController
         if ($requiredPin !== '' && (string) $this->request->getPost('pin') !== $requiredPin) {
             return $this->jsonError('PIN perangkat Kiosk tidak valid.', 403);
         }
-        $today    = date('Y-m-d');
+        $today     = date('Y-m-d');
+        $tenantKey = preg_replace('/[^a-zA-Z0-9_]/', '_', (string) ($this->request->getGet('tenant') ?: session()->get('tenant_code') ?: 'central'));
+        $cacheKey  = "display_data_{$tenantKey}_{$branchId}_{$today}";
+        $cache     = \Config\Services::cache();
+        $cached    = $cache->get($cacheKey);
 
-        $currentCalls = $this->db->table('visits v')
-            ->select('v.id, v.queue_number, v.queue_status, v.called_at, p.full_name as patient_name, pol.name as poly_name, d.full_name as doctor_name')
-            ->join('patients p', 'p.id = v.patient_id')
-            ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
-            ->join('doctors d', 'd.id = v.doctor_id')
-            ->where('v.branch_id', $branchId)
-            ->where('v.visit_date', $today)
-            ->whereIn('v.queue_status', ['dipanggil', 'diperiksa'])
-            ->orderBy('v.called_at', 'DESC')
-            ->orderBy('v.updated_at', 'DESC')
-            ->limit(4)
-            ->get()
-            ->getResultArray();
+        if (! is_array($cached)) {
+            $currentCalls = $this->db->table('visits v')
+                ->select('v.id, v.queue_number, v.queue_status, v.called_at, p.full_name as patient_name, pol.name as poly_name, d.full_name as doctor_name')
+                ->join('patients p', 'p.id = v.patient_id')
+                ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
+                ->join('doctors d', 'd.id = v.doctor_id')
+                ->where('v.branch_id', $branchId)
+                ->where('v.visit_date', $today)
+                ->whereIn('v.queue_status', ['dipanggil', 'diperiksa'])
+                ->orderBy('v.called_at', 'DESC')
+                ->orderBy('v.updated_at', 'DESC')
+                ->limit(4)
+                ->get()
+                ->getResultArray();
 
-        $waitingList = $this->db->table('visits v')
-            ->select('v.queue_number, p.full_name as patient_name, pol.name as poly_name')
-            ->join('patients p', 'p.id = v.patient_id')
-            ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
-            ->where('v.branch_id', $branchId)
-            ->where('v.visit_date', $today)
-            ->where('v.queue_status', 'menunggu')
-            ->orderBy('v.id', 'ASC')
-            ->limit(12)
-            ->get()
-            ->getResultArray();
+            $waitingList = $this->db->table('visits v')
+                ->select('v.queue_number, p.full_name as patient_name, pol.name as poly_name')
+                ->join('patients p', 'p.id = v.patient_id')
+                ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
+                ->where('v.branch_id', $branchId)
+                ->where('v.visit_date', $today)
+                ->where('v.queue_status', 'menunggu')
+                ->orderBy('v.id', 'ASC')
+                ->limit(12)
+                ->get()
+                ->getResultArray();
 
-        $pharmacyQueues = $this->db->table('prescriptions pr')
-            ->select('pr.prescription_no, pr.status, p.full_name as patient_name, v.queue_number, pol.name as poly_name')
-            ->join('patients p', 'p.id = pr.patient_id')
-            ->join('visits v', 'v.id = pr.visit_id')
-            ->join('polyclinics pol', 'pol.id = v.polyclinic_id')
-            ->where('pr.branch_id', $branchId)
-            ->where('DATE(pr.created_at)', $today)
-            ->whereIn('pr.status', ['menunggu_verifikasi', 'disiapkan', 'siap_serah'])
-            ->orderBy("FIELD(pr.status, 'siap_serah', 'disiapkan', 'menunggu_verifikasi')", '', false)
-            ->orderBy('pr.id', 'ASC')
-            ->limit(10)
-            ->get()
-            ->getResultArray();
+            $pharmacyQueues = $this->db->table('prescriptions pr')
+                ->select('pr.prescription_no, pr.status, p.full_name as patient_name, v.queue_number, pol.name as poly_name')
+                ->join('patients p', 'p.id = pr.patient_id')
+                ->join('visits v', 'v.id = pr.visit_id')
+                ->join('polyclinics pol', 'pol.id = pr.polyclinic_id')
+                ->where('pr.branch_id', $branchId)
+                ->where('DATE(pr.created_at)', $today)
+                ->whereIn('pr.status', ['menunggu_verifikasi', 'disiapkan', 'siap_serah'])
+                ->orderBy("FIELD(pr.status, 'siap_serah', 'disiapkan', 'menunggu_verifikasi')", '', false)
+                ->orderBy('pr.id', 'ASC')
+                ->limit(10)
+                ->get()
+                ->getResultArray();
+
+            $cached = [
+                'current_calls'   => $currentCalls,
+                'waiting_list'    => $waitingList,
+                'pharmacy_queues' => $pharmacyQueues,
+            ];
+            $cache->save($cacheKey, $cached, 3);
+        }
 
         return $this->response->setJSON([
-            'current_calls'    => $currentCalls,
-            'waiting_list'     => $waitingList,
-            'pharmacy_queues'  => $pharmacyQueues,
+            'current_calls'    => $cached['current_calls'],
+            'waiting_list'     => $cached['waiting_list'],
+            'pharmacy_queues'  => $cached['pharmacy_queues'],
             'server_time'      => date('H:i:s'),
             'server_timestamp' => (int) round(microtime(true) * 1000),
-            'server_date'      => format_tgl_indo(date('Y-m-d')),
+            'server_date'      => format_tgl_indo($today),
         ]);
     }
 
@@ -632,7 +647,10 @@ class QueueController extends BaseController
         $this->db->transStart();
 
         $regPrefix = 'REG-' . ($branch['code'] ?? 'PUSAT') . '-' . date('Ymd') . '-';
-        $lastVisit = $this->db->table('visits')->like('no_registrasi', $regPrefix, 'after')->orderBy('id', 'DESC')->get()->getRowArray();
+        $lastVisit = $this->db->query(
+            'SELECT `no_registrasi` FROM `visits` WHERE `no_registrasi` LIKE ? ORDER BY `id` DESC LIMIT 1 FOR UPDATE',
+            [$regPrefix . '%']
+        )->getRowArray();
         $regSeq    = 1;
         if ($lastVisit) {
             $parts  = explode('-', $lastVisit['no_registrasi']);
@@ -640,13 +658,10 @@ class QueueController extends BaseController
         }
         $noRegistrasi = $regPrefix . str_pad((string) $regSeq, 4, '0', STR_PAD_LEFT);
 
-        $lastQueue = $this->db->table('visits')
-            ->selectMax('queue_seq', 'max_seq')
-            ->where('branch_id', $branchId)
-            ->where('polyclinic_id', $polyclinicId)
-            ->where('visit_date', $today)
-            ->get()
-            ->getRowArray();
+        $lastQueue = $this->db->query(
+            'SELECT COALESCE(MAX(`queue_seq`), 0) AS `max_seq` FROM `visits` WHERE `branch_id` = ? AND `polyclinic_id` = ? AND `visit_date` = ? FOR UPDATE',
+            [$branchId, $polyclinicId, $today]
+        )->getRowArray();
         $queueSeq    = ((int) ($lastQueue['max_seq'] ?? 0)) + 1;
         $queueNumber = ($poly['queue_prefix'] ?: 'A') . '-' . str_pad((string) $queueSeq, 3, '0', STR_PAD_LEFT);
 
@@ -690,6 +705,10 @@ class QueueController extends BaseController
         ]]);
 
         $this->db->transComplete();
+
+        if ($this->db->transStatus() === false) {
+            return $this->jsonError('Gagal menerbitkan nomor antrian karena gangguan transaksi database.', 500);
+        }
 
         return $this->jsonSuccess('Nomor antrian berhasil diterbitkan!', [
             'queue_number'  => $queueNumber,

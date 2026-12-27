@@ -79,7 +79,15 @@
                 $btn.prop('disabled', false);
             }
         },
+        announceA11y: function (msg) {
+            const live = document.getElementById('a11yLiveRegion');
+            if (live && msg) {
+                live.textContent = '';
+                setTimeout(() => { live.textContent = msg; }, 50);
+            }
+        },
         toastSuccess: function (msg) {
+            this.announceA11y(msg);
             Swal.fire({
                 icon: 'success',
                 title: 'Berhasil',
@@ -91,10 +99,12 @@
             });
         },
         toastError: function (msg) {
+            const txt = msg || 'Terjadi kesalahan pada server.';
+            this.announceA11y(txt);
             Swal.fire({
                 icon: 'error',
                 title: 'Gagal',
-                text: msg || 'Terjadi kesalahan pada server.',
+                text: txt,
                 confirmButtonColor: '#0f766e'
             });
         },
@@ -331,3 +341,34 @@
         });
     });
 })(jQuery);
+
+// WCAG 2.1 AA Runtime Enhancement: auto-pair labels, modal ARIA, close buttons, and icon-only button labels
+document.addEventListener('DOMContentLoaded', function () {
+    let autoId = 1;
+    document.querySelectorAll('label.form-label:not([for])').forEach(function (lbl) {
+        const parent = lbl.parentElement;
+        if (!parent) return;
+        const field = parent.querySelector('input:not([type="hidden"]), select, textarea');
+        if (!field) return;
+        if (!field.id) field.id = 'klAutoField_' + (autoId++);
+        lbl.setAttribute('for', field.id);
+    });
+
+    document.querySelectorAll('.modal').forEach(function (modal) {
+        const title = modal.querySelector('.modal-title');
+        if (title && !modal.getAttribute('aria-labelledby')) {
+            if (!title.id) title.id = (modal.id || 'klModal_' + (autoId++)) + 'Title';
+            modal.setAttribute('aria-labelledby', title.id);
+        }
+    });
+
+    document.querySelectorAll('.btn-close:not([aria-label])').forEach(function (btn) {
+        btn.setAttribute('aria-label', 'Tutup');
+    });
+
+    document.querySelectorAll('button[title]:not([aria-label]), a[title]:not([aria-label])').forEach(function (el) {
+        if (el.textContent.trim() === '') {
+            el.setAttribute('aria-label', el.getAttribute('title'));
+        }
+    });
+});

@@ -200,7 +200,7 @@ foreach ($invoices as $invRow) {
 </div>
 
 <!-- Modal Buka Shift Kasir -->
-<div class="modal fade" id="modalOpenShift" tabindex="-1">
+<div class="modal fade" id="modalOpenShift" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-sm modal-dialog-centered">
         <form action="<?= base_url('kasir/shift/open') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -247,7 +247,7 @@ foreach ($invoices as $invRow) {
 <!-- Modal Tutup Shift Kasir -->
 <?php if (! empty($activeShift)): ?>
 <?php $expectedCash = (float) $activeShift['opening_cash'] + (float) ($shiftCashTotal ?? 0); ?>
-<div class="modal fade" id="modalCloseShift" tabindex="-1">
+<div class="modal fade" id="modalCloseShift" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form action="<?= base_url('kasir/shift/close/' . (int) $activeShift['id']) ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -283,7 +283,7 @@ foreach ($invoices as $invRow) {
 <?php endif; ?>
 
 <!-- Modal Riwayat Shift -->
-<div class="modal fade" id="modalShiftHistory" tabindex="-1">
+<div class="modal fade" id="modalShiftHistory" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">

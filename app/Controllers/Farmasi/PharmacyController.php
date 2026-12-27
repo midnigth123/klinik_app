@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Farmasi;
+
+use App\Controllers\BaseController;
 
 use App\Libraries\BillingService;
 
@@ -186,6 +188,10 @@ class PharmacyController extends BaseController
 
         $this->db->transComplete();
 
+        if ($this->db->transStatus() === false) {
+            return redirect()->back()->with('error', 'Gagal memproses resep karena gangguan transaksi database. Silakan coba lagi.');
+        }
+
         $this->audit->log(
             $targetStatus === 'diserahkan' ? 'DISPENSE_FEFO' : 'UPDATE',
             'prescriptions',
@@ -213,15 +219,10 @@ class PharmacyController extends BaseController
         $med = $this->db->table('medicines')->where('id', $medicineId)->get()->getRowArray();
         $medName = $med ? $med['name'] : 'Obat #' . $medicineId;
 
-        $batches = $this->db->table('medicine_batches')
-            ->where('branch_id', $branchId)
-            ->where('medicine_id', $medicineId)
-            ->where('qty_remaining >', 0)
-            ->where('expired_date >=', date('Y-m-d'))
-            ->orderBy('expired_date', 'ASC')
-            ->orderBy('id', 'ASC')
-            ->get()
-            ->getResultArray();
+        $batches = $this->db->query(
+            'SELECT * FROM `medicine_batches` WHERE `branch_id` = ? AND `medicine_id` = ? AND `qty_remaining` > 0 AND `expired_date` >= ? ORDER BY `expired_date` ASC, `id` ASC FOR UPDATE',
+            [$branchId, $medicineId, date('Y-m-d')]
+        )->getResultArray();
 
         $totalAvailable = array_sum(array_column($batches, 'qty_remaining'));
         if ($totalAvailable < $qtyNeeded) {

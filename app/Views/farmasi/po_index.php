@@ -138,7 +138,7 @@ foreach ($orders as $poRow) {
 </div>
 
 <!-- Modal Buat PO -->
-<div class="modal fade" id="modalCreatePo" tabindex="-1">
+<div class="modal fade" id="modalCreatePo" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form action="<?= base_url('farmasi/po/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -210,7 +210,7 @@ foreach ($orders as $poRow) {
 </div>
 
 <!-- Modal Preview & Cetak PO (Same Tab Window) -->
-<div class="modal fade" id="modalPoPrint" tabindex="-1">
+<div class="modal fade" id="modalPoPrint" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">

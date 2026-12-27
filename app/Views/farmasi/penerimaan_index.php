@@ -91,7 +91,7 @@
 </div>
 
 <!-- Modal Preview & Cetak Bukti Penerimaan (Same Tab Window) -->
-<div class="modal fade" id="modalGrnPrint" tabindex="-1">
+<div class="modal fade" id="modalGrnPrint" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">

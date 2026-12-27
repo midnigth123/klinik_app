@@ -51,7 +51,7 @@
 </div>
 
 <!-- Modal Add Service -->
-<div class="modal fade" id="modalAddService" tabindex="-1">
+<div class="modal fade" id="modalAddService" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('master/tindakan/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -113,7 +113,7 @@
 </div>
 
 <!-- Modal Edit Service -->
-<div class="modal fade" id="modalEditService" tabindex="-1">
+<div class="modal fade" id="modalEditService" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditService" method="post" class="modal-content">
             <?= csrf_field() ?>

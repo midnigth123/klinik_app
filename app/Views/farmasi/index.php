@@ -135,13 +135,13 @@ foreach ($prescriptions as $rxRow) {
 </div>
 
 <!-- Modal Proses Resep & FEFO -->
-<div class="modal fade" id="modalProcessRx" tabindex="-1">
+<div class="modal fade" id="modalProcessRx" tabindex="-1" aria-labelledby="modalProcessRxLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg">
         <form id="formProcessRx" method="post" class="modal-content">
             <?= csrf_field() ?>
             <div class="modal-header">
-                <h6 class="modal-title fw-bold"><i class="bi bi-capsule text-teal me-2"></i>Proses E-Resep: <span id="rxModalNo"></span></h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h6 class="modal-title fw-bold" id="modalProcessRxLabel"><i class="bi bi-capsule text-teal me-2"></i>Proses E-Resep: <span id="rxModalNo"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body">
                 <div id="rxAllergyWarn" class="alert alert-danger py-2 small d-none"></div>
@@ -167,7 +167,7 @@ foreach ($prescriptions as $rxRow) {
 
                 <div class="row g-2 align-items-center">
                     <div class="col-md-6">
-                        <label class="form-label small fw-semibold">Update Status Resep</label>
+                        <label class="form-label small fw-semibold" for="rxTargetStatus">Update Status Resep</label>
                         <select name="status" id="rxTargetStatus" class="form-select">
                             <option value="disiapkan">Disiapkan</option>
                             <option value="siap_serah">Siap Serah (Sinkron Tagihan Kasir)</option>
@@ -190,15 +190,15 @@ foreach ($prescriptions as $rxRow) {
 </div>
 
 <!-- Modal Preview & Cetak Etiket Obat (Same Tab Window) -->
-<div class="modal fade" id="modalEtiket" tabindex="-1">
+<div class="modal fade" id="modalEtiket" tabindex="-1" aria-labelledby="modalEtiketLabel" aria-hidden="true">
     <div class="modal-dialog modal-md modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h6 class="modal-title fw-bold"><i class="bi bi-printer text-teal me-2"></i>Etiket Obat: <span id="etiketModalNo"></span></h6>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h6 class="modal-title fw-bold" id="modalEtiketLabel"><i class="bi bi-printer text-teal me-2"></i>Etiket Obat: <span id="etiketModalNo"></span></h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
             <div class="modal-body p-2 bg-light">
-                <iframe id="etiketFrame" style="width:100%; height:480px; border:0; border-radius:10px; background:#f8fafc;"></iframe>
+                <iframe id="etiketFrame" title="Pratinjau Cetak Etiket Obat" style="width:100%; height:480px; border:0; border-radius:10px; background:#f8fafc;"></iframe>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-light border" data-bs-dismiss="modal">Tutup</button>

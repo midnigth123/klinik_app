@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Farmasi;
+
+use App\Controllers\BaseController;
 
 class PharmacyInventoryController extends BaseController
 {

@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Keuangan;
+
+use App\Controllers\BaseController;
 
 use App\Libraries\ShiftMasterService;
 

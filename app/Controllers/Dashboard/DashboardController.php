@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Dashboard;
+
+use App\Controllers\BaseController;
 
 class DashboardController extends BaseController
 {

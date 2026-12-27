@@ -52,7 +52,7 @@
 </div>
 
 <!-- Modal Add Poli -->
-<div class="modal fade" id="modalAddPoli" tabindex="-1">
+<div class="modal fade" id="modalAddPoli" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('master/poli/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -105,7 +105,7 @@
 </div>
 
 <!-- Modal Edit Poli -->
-<div class="modal fade" id="modalEditPoli" tabindex="-1">
+<div class="modal fade" id="modalEditPoli" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditPoli" method="post" class="modal-content">
             <?= csrf_field() ?>

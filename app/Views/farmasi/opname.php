@@ -231,7 +231,7 @@ $nearExpYmd  = date('Y-m-d', strtotime('+90 days'));
 </div>
 
 <!-- Modal Import / Export Excel Opname Borongan -->
-<div class="modal fade" id="modalImportOpname" tabindex="-1">
+<div class="modal fade" id="modalImportOpname" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form action="<?= base_url('farmasi/opname/import') ?>" method="post" enctype="multipart/form-data" class="modal-content">
             <?= csrf_field() ?>
@@ -278,7 +278,7 @@ $nearExpYmd  = date('Y-m-d', strtotime('+90 days'));
 </div>
 
 <!-- Modal Riwayat Berita Acara Stock Opname -->
-<div class="modal fade" id="modalOpnameHistory" tabindex="-1">
+<div class="modal fade" id="modalOpnameHistory" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header">

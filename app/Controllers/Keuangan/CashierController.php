@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Keuangan;
+
+use App\Controllers\BaseController;
 
 use App\Libraries\BillingService;
 use App\Libraries\ShiftMasterService;
@@ -212,7 +214,26 @@ class CashierController extends BaseController
         $paidAmount     = max(0.0, (float) $this->request->getPost('paid_amount'));
         $notes          = trim((string) $this->request->getPost('notes')) ?: null;
 
+        $payIdemKey = 'pay_idem_' . $invoiceId . '_' . (int) $this->session->get('user_id') . '_' . md5($paidAmount . '|' . $paymentMethod . '|' . $discount);
+        if (! \Config\Services::throttler()->check($payIdemKey, 1, 5)) {
+            $errMsg = 'Pembayaran sedang diproses, mohon tunggu beberapa detik.';
+            if ($isAjax) {
+                return $this->response->setStatusCode(429)->setJSON(['ok' => false, 'message' => $errMsg]);
+            }
+            return redirect()->back()->with('error', $errMsg);
+        }
+
         $this->db->transStart();
+
+        $lockedInv = $this->db->query('SELECT `id`, `status` FROM `invoices` WHERE `id` = ? FOR UPDATE', [$invoiceId])->getRowArray();
+        if (! $lockedInv || in_array($lockedInv['status'], ['lunas', 'klaim_bpjs'], true)) {
+            $this->db->transRollback();
+            $errMsg = 'Tagihan ini sudah dilunasi sebelumnya.';
+            if ($isAjax) {
+                return $this->response->setStatusCode(409)->setJSON(['ok' => false, 'message' => $errMsg]);
+            }
+            return redirect()->back()->with('error', $errMsg);
+        }
 
         // Save discount first and recalculate payable
         $this->db->table('invoices')->where('id', $invoiceId)->update([
@@ -280,6 +301,13 @@ class CashierController extends BaseController
         ]);
 
         $this->db->transComplete();
+
+        if ($this->db->transStatus() === false) {
+            if ($isAjax) {
+                return $this->response->setStatusCode(500)->setJSON(['ok' => false, 'message' => 'Gagal memproses pembayaran karena gangguan transaksi database.']);
+            }
+            return redirect()->back()->with('error', 'Gagal memproses pembayaran karena gangguan transaksi database.');
+        }
 
         $this->audit->log(
             'PAYMENT',
@@ -460,7 +488,18 @@ class CashierController extends BaseController
         $notes  = trim((string) $this->request->getPost('notes')) ?: 'Pembayaran DP / Cicilan';
         $now    = date('Y-m-d H:i:s');
 
+        // Idempotency guard (mencegah double-submit cicilan identik dalam 5 detik)
+        $idemKey = 'dp_idem_' . $invoiceId . '_' . (int) $this->session->get('user_id') . '_' . md5($amount . '|' . $method . '|' . $notes);
+        if (! \Config\Services::throttler()->check($idemKey, 1, 5)) {
+            return $this->jsonError('Permintaan cicilan sedang diproses, mohon tunggu beberapa detik.', 429);
+        }
+
         $this->db->transStart();
+        $lockedInv = $this->db->query('SELECT `id`, `status` FROM `invoices` WHERE `id` = ? FOR UPDATE', [$invoiceId])->getRowArray();
+        if (! $lockedInv || in_array($lockedInv['status'], ['lunas', 'klaim_bpjs'], true)) {
+            $this->db->transRollback();
+            return $this->jsonError('Tagihan ini sudah lunas.', 409);
+        }
         $this->db->table('invoice_installments')->insert([
             'branch_id'      => $branchId,
             'invoice_id'     => $invoiceId,
@@ -507,6 +546,10 @@ class CashierController extends BaseController
         $this->db->table('invoices')->where('id', $invoiceId)->update($updateInv);
         $this->db->transComplete();
 
+        if ($this->db->transStatus() === false) {
+            return $this->jsonError('Gagal menyimpan cicilan karena gangguan transaksi database.', 500);
+        }
+
         $this->audit->log('INSTALLMENT', 'invoices', $invoiceId, 'Catat DP/Cicilan ' . format_rupiah($amount));
 
         $msg = ($totalPaid >= $payable && $payable > 0)
@@ -551,6 +594,13 @@ class CashierController extends BaseController
             'updated_at'     => $now,
         ]);
         $this->db->transComplete();
+
+        if ($this->db->transStatus() === false) {
+            if ($isAjax) {
+                return $this->response->setStatusCode(500)->setJSON(['ok' => false, 'message' => 'Gagal melakukan VOID pembayaran.']);
+            }
+            return redirect()->back()->with('error', 'Gagal melakukan VOID pembayaran.');
+        }
 
         $this->audit->log('VOID_PAYMENT', 'invoices', $invoiceId, 'Void pembayaran ' . $invoice['invoice_no'] . ': ' . $reason, $invoice, $update);
 

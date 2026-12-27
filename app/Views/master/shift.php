@@ -52,7 +52,7 @@
 </div>
 
 <!-- Modal Add Shift -->
-<div class="modal fade" id="modalAddShift" tabindex="-1">
+<div class="modal fade" id="modalAddShift" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('master/shift/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -93,7 +93,7 @@
 </div>
 
 <!-- Modal Edit Shift -->
-<div class="modal fade" id="modalEditShift" tabindex="-1">
+<div class="modal fade" id="modalEditShift" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditShift" method="post" class="modal-content">
             <?= csrf_field() ?>

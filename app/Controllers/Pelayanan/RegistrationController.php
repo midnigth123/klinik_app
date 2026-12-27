@@ -1,6 +1,8 @@
 <?php
 
-namespace App\Controllers;
+namespace App\Controllers\Pelayanan;
+
+use App\Controllers\BaseController;
 
 use App\Libraries\BillingService;
 
@@ -127,7 +129,8 @@ class RegistrationController extends BaseController
         $prefix  = $setting['rm_prefix'] ?: 'RM';
         $digits  = max(4, (int) ($setting['rm_digits'] ?? 6));
 
-        $last = $this->db->table('patients')->select('id')->orderBy('id', 'DESC')->get()->getRowArray();
+        $this->db->transStart();
+        $last = $this->db->query('SELECT `id` FROM `patients` ORDER BY `id` DESC LIMIT 1 FOR UPDATE')->getRowArray();
         $seq  = $last ? ((int) $last['id'] + 1) : 1;
         do {
             $noRm   = $prefix . str_pad((string) $seq, $digits, '0', STR_PAD_LEFT);
@@ -164,6 +167,11 @@ class RegistrationController extends BaseController
 
         $this->db->table('patients')->insert($data);
         $patientId = (int) $this->db->insertID();
+        $this->db->transComplete();
+
+        if ($this->db->transStatus() === false) {
+            return $this->jsonError('Gagal mendaftarkan pasien baru. Silakan coba lagi.', 500);
+        }
 
         $this->audit->log('CREATE', 'patients', $patientId, 'Daftar pasien baru via Registrasi: ' . $noRm . ' - ' . $fullName, null, $data);
 
@@ -193,7 +201,7 @@ class RegistrationController extends BaseController
         if ($visitType === 'igd' && ! $isIgdEnabled) {
             return redirect()->back()->with('error', 'Layanan IGD sedang dinonaktifkan pada pengaturan klinik.');
         }
-        if ((int) $this->request->getPost('general_consent') !== 1) {
+        if ($visitType !== 'igd' && (int) $this->request->getPost('general_consent') !== 1) {
             return redirect()->back()->withInput()->with('error', 'Persetujuan General Consent pasien (UU PDP) wajib dicentang.');
         }
 
@@ -204,6 +212,11 @@ class RegistrationController extends BaseController
 
         if (! $patient || ! $poly || ! $doctor) {
             return redirect()->back()->withInput()->with('error', 'Pasien, Poliklinik, dan Dokter wajib dipilih dengan valid pada cabang aktif.');
+        }
+
+        $regIdemKey = 'reg_idem_' . $patientId . '_' . $doctorId . '_' . (int) $this->session->get('user_id');
+        if (! \Config\Services::throttler()->check($regIdemKey, 1, 5)) {
+            return redirect()->back()->withInput()->with('error', 'Pendaftaran kunjungan pasien ini baru saja dikirim. Mohon tunggu beberapa detik.');
         }
 
         $today     = date('Y-m-d');
@@ -245,13 +258,12 @@ class RegistrationController extends BaseController
 
         $this->db->transStart();
 
-        // Generate No Registrasi
+        // Generate No Registrasi (with FOR UPDATE lock)
         $regPrefix = 'REG-' . ($branch['code'] ?? 'PUSAT') . '-' . date('Ymd', strtotime($visitDate)) . '-';
-        $lastVisit = $this->db->table('visits')
-            ->like('no_registrasi', $regPrefix, 'after')
-            ->orderBy('id', 'DESC')
-            ->get()
-            ->getRowArray();
+        $lastVisit = $this->db->query(
+            'SELECT `no_registrasi` FROM `visits` WHERE `no_registrasi` LIKE ? ORDER BY `id` DESC LIMIT 1 FOR UPDATE',
+            [$regPrefix . '%']
+        )->getRowArray();
         $regSeq = 1;
         if ($lastVisit) {
             $parts  = explode('-', $lastVisit['no_registrasi']);
@@ -259,14 +271,11 @@ class RegistrationController extends BaseController
         }
         $noRegistrasi = $regPrefix . str_pad((string) $regSeq, 4, '0', STR_PAD_LEFT);
 
-        // Generate Queue Number per branch, per poli, per day
-        $lastQueue = $this->db->table('visits')
-            ->selectMax('queue_seq', 'max_seq')
-            ->where('branch_id', $branchId)
-            ->where('visit_date', $visitDate)
-            ->where('polyclinic_id', $polyclinicId)
-            ->get()
-            ->getRowArray();
+        // Generate Queue Number per branch, per poli, per day (with FOR UPDATE lock)
+        $lastQueue = $this->db->query(
+            'SELECT COALESCE(MAX(`queue_seq`), 0) AS `max_seq` FROM `visits` WHERE `branch_id` = ? AND `visit_date` = ? AND `polyclinic_id` = ? FOR UPDATE',
+            [$branchId, $visitDate, $polyclinicId]
+        )->getRowArray();
         $queueSeq    = ((int) ($lastQueue['max_seq'] ?? 0)) + 1;
         $queueNumber = ($poly['queue_prefix'] ?: 'A') . '-' . str_pad((string) $queueSeq, 3, '0', STR_PAD_LEFT);
 
@@ -328,6 +337,10 @@ class RegistrationController extends BaseController
         ]]);
 
         $this->db->transComplete();
+
+        if ($this->db->transStatus() === false) {
+            return redirect()->back()->withInput()->with('error', 'Gagal menyimpan registrasi kunjungan karena gangguan transaksi database. Silakan coba lagi.');
+        }
 
         $this->audit->log('CREATE', 'visits', $visitId, 'Registrasi kunjungan ' . $noRegistrasi . ' antrian ' . $queueNumber, null, $visitData);
 

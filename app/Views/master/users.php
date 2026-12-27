@@ -64,7 +64,7 @@
 </div>
 
 <!-- Modal Tambah User -->
-<div class="modal fade" id="modalAddUser" tabindex="-1">
+<div class="modal fade" id="modalAddUser" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form action="<?= base_url('master/users/store') ?>" method="post" class="modal-content">
             <?= csrf_field() ?>
@@ -127,7 +127,7 @@
 </div>
 
 <!-- Modal Edit User -->
-<div class="modal fade" id="modalEditUser" tabindex="-1">
+<div class="modal fade" id="modalEditUser" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <form id="formEditUser" method="post" class="modal-content">
             <?= csrf_field() ?>
